@@ -11,7 +11,7 @@ const WINDOWS := [
 	[1024, 42, 0, 0.52, 0, Viewport.MSAA_DISABLED, 0.65, Vector3(6, 18, 48)],
 	[2048, 84, 1, 0.44, 44, Viewport.MSAA_2X, 0.0, Vector3(8, 24, 60)],
 	[4096, 128, 2, 0.42, 84, Viewport.MSAA_4X, -0.30, Vector3(13, 36, 82)],
-	[8192, 176, 2, 0.40, 104, Viewport.MSAA_8X, -0.45, Vector3(20, 48, 112)],
+	[4096, 144, 2, 0.40, 104, Viewport.MSAA_8X, -0.45, Vector3(16, 42, 96)],
 ]
 const WEB := [
 	[0, 0, 0, 0.54, 0, Viewport.MSAA_DISABLED, 1.1, Vector3(4, 13, 39)],

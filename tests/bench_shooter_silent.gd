@@ -26,7 +26,8 @@ func _no_focus_window() -> void:
 		ds.window_set_position(Vector2i(-3200, -3200))
 
 func _parse_args() -> Dictionary:
-	var out := {"output":"","quality":2,"samples":600,"warmup":180,"seed":1020}
+	var out := {"output":"","quality":2,"samples":600,"warmup":180,"seed":1020,
+		"no_ssil":false,"no_ssr":false,"no_volfog":false,"msaa":-1,"shadow_atlas":-1,"shadow_range":-1}
 	var args := OS.get_cmdline_user_args()
 	var i := 0
 	while i < args.size():
@@ -42,6 +43,18 @@ func _parse_args() -> Dictionary:
 				if i + 1 < args.size(): out.warmup = int(args[i+1]); i += 2; continue
 			"--seed":
 				if i + 1 < args.size(): out.seed = int(args[i+1]); i += 2; continue
+			"--no-ssil":
+				out.no_ssil = true; i += 1; continue
+			"--no-ssr":
+				out.no_ssr = true; i += 1; continue
+			"--no-volfog":
+				out.no_volfog = true; i += 1; continue
+			"--msaa":
+				if i + 1 < args.size(): out.msaa = int(args[i+1]); i += 2; continue
+			"--shadow-atlas":
+				if i + 1 < args.size(): out.shadow_atlas = int(args[i+1]); i += 2; continue
+			"--shadow-range":
+				if i + 1 < args.size(): out.shadow_range = int(args[i+1]); i += 2; continue
 		i += 1
 	return out
 
@@ -57,7 +70,7 @@ func _save_csv(path: String, rows: Array) -> void:
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if not f:
 		return
-	f.store_line("view,avg_fps,p1_fps,avg_ms,p95_ms,p99_ms,draw_calls,primitives,gpu_ms_avg,cpu_ms_avg,static_mem_mb,vram_mb,objects")
+	f.store_line("view,avg_fps,p1_fps,avg_frame_ms,p95_ms,p99_ms,draw_calls,primitives,gpu_ms_avg,cpu_render_ms_avg,cpu_logic_ms_avg,static_mem_mb,vram_mb,objects")
 	for r in rows:
 		f.store_line(r)
 	f.close()
@@ -86,10 +99,27 @@ func run() -> void:
 	city.game_mode = "dlc3"
 	city.graphics.desktop_start = int(cfg.quality)
 	city.graphics.config_path = "user://test-shooter-no-config.cfg"
+	var crowd_pre = city.get_node_or_null("Peatones")
+	if crowd_pre and int(cfg.seed) >= 0:
+		crowd_pre.route_seed = int(cfg.seed)
 	root.add_child(city)
 	_log("scene_added")
 	city.graphics.desktop_auto = false
 	city.apply_quality(int(cfg.quality))
+	# Optional A/B overrides for profiling.
+	var env: Environment = city.environment
+	if bool(cfg.no_ssil): env.ssil_enabled = false
+	if bool(cfg.no_ssr): env.ssr_enabled = false
+	if bool(cfg.no_volfog): env.volumetric_fog_enabled = false
+	if int(cfg.msaa) >= 0:
+		var msaa_map := {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X, 8: Viewport.MSAA_8X}
+		if msaa_map.has(int(cfg.msaa)):
+			root.msaa_3d = msaa_map[int(cfg.msaa)]
+	if int(cfg.shadow_atlas) > 0:
+		RenderingServer.directional_shadow_atlas_set_size(int(cfg.shadow_atlas), false)
+	if int(cfg.shadow_range) > 0:
+		city.sun.directional_shadow_max_distance = float(cfg.shadow_range)
+	_log("overrides ssil=" + str(env.ssil_enabled) + " ssr=" + str(env.ssr_enabled) + " volfog=" + str(env.volumetric_fog_enabled) + " msaa=" + str(root.msaa_3d))
 	var player = city.player
 	player.set_physics_process(false)
 	player.set_process_input(false)
@@ -123,9 +153,11 @@ func run() -> void:
 			await process_frame
 		var frame_ms: Array = []
 		var gpu_ms: Array = []
-		var cpu_ms: Array = []
+		var cpu_render_ms: Array = []
+		var cpu_logic_ms: Array = []
 		var draw_calls := 0
 		var primitives := 0
+		RenderingServer.viewport_set_measure_render_time(rid,true)
 		for s in int(cfg.samples):
 			crowd._physics_process(1./60.)
 			crowd.walk_time += 1./60.
@@ -135,10 +167,11 @@ func run() -> void:
 			crowd._process(1./60.)
 			var cpu1 := Time.get_ticks_usec()
 			var t0 := Time.get_ticks_usec()
-			await process_frame
+			await RenderingServer.frame_post_draw
 			var t1 := Time.get_ticks_usec()
 			frame_ms.append(float(t1-t0)/1000.0)
-			cpu_ms.append(float(cpu1-cpu0)/1000.0)
+			cpu_logic_ms.append(float(cpu1-cpu0)/1000.0)
+			cpu_render_ms.append(float(RenderingServer.viewport_get_measured_render_time_cpu(rid)))
 			gpu_ms.append(float(RenderingServer.viewport_get_measured_render_time_gpu(rid)))
 			if s == int(cfg.samples)-1:
 				draw_calls = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
@@ -157,13 +190,16 @@ func run() -> void:
 		var gpu_avg := 0.0
 		for g in gpu_ms: gpu_avg += float(g)
 		gpu_avg /= maxf(1.0, float(gpu_ms.size()))
-		var cpu_avg := 0.0
-		for c in cpu_ms: cpu_avg += float(c)
-		cpu_avg /= maxf(1.0, float(cpu_ms.size()))
+		var cpu_render_avg := 0.0
+		for c in cpu_render_ms: cpu_render_avg += float(c)
+		cpu_render_avg /= maxf(1.0, float(cpu_render_ms.size()))
+		var cpu_logic_avg := 0.0
+		for c in cpu_logic_ms: cpu_logic_avg += float(c)
+		cpu_logic_avg /= maxf(1.0, float(cpu_logic_ms.size()))
 		var static_mem_mb := float(Performance.get_monitor(Performance.MEMORY_STATIC)) / 1048576.0
 		var vram_mb := float(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576.0
 		var objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
-		var line := "%s,%.2f,%.2f,%.3f,%.3f,%.3f,%d,%d,%.3f,%.3f,%.2f,%.2f,%d" % [v[0],avg_fps,p1_fps,avg_ms,p95,p99,draw_calls,primitives,gpu_avg,cpu_avg,static_mem_mb,vram_mb,objects]
+		var line := "%s,%.2f,%.2f,%.3f,%.3f,%.3f,%d,%d,%.3f,%.3f,%.3f,%.2f,%.2f,%d" % [v[0],avg_fps,p1_fps,avg_ms,p95,p99,draw_calls,primitives,gpu_avg,cpu_render_avg,cpu_logic_avg,static_mem_mb,vram_mb,objects]
 		_log("RESULT " + line)
 		rows.append(line)
 		_save_csv(csv_path, rows)

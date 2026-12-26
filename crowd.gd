@@ -475,6 +475,8 @@ func _route_for(serial: int) -> Dictionary:
 	route.speed += route_rng.randf_range(-0.055,0.055)
 	return route
 
+var route_seed := -1
+
 func setup(target: Node3D, count: int = PEDESTRIAN_COUNT) -> void:
 	if not walkers.is_empty():
 		return
@@ -483,7 +485,9 @@ func setup(target: Node3D, count: int = PEDESTRIAN_COUNT) -> void:
 		navigation = Paths.new()
 	rng.seed = 952438
 	# Reproducible tests; normal sessions start with a new lane shuffle.
-	if DisplayServer.get_name() == "headless":
+	if route_seed >= 0:
+		route_rng.seed = route_seed
+	elif DisplayServer.get_name() == "headless":
 		route_rng.seed = 1020
 	else:
 		route_rng.randomize()

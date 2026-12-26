@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+Estilos: { "comun": 494, "deportivo": 166, "hippie": 113, "punk": 127 }
+281 objetivos, 4 triples; nuevos por zona: { "centro": 46, "laterales": 75, "perimetro": 27 }
+Audio 0.181 s, pico 11686, RMS 4698
+Audio 0.295 s, pico 19361, RMS 5166
+Audio 0.360 s, pico 20048, RMS 5692
+Audio 0.490 s, pico 14794, RMS 4133
+16 combinaciones de puntos y sonidos comprobadas
+TOUCH: wider aim, 0.65 s, occlusion and dedup OK
+Detección: OK

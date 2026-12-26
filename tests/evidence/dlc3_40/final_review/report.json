@@ -1,0 +1,68 @@
+{
+    "version":  "1.062",
+    "reviewed_code_commit":  "3b2a82b9d321533fa8b8af1e549ae31fa52acd05",
+    "baseline_commit":  "51d27fc",
+    "reviewed_at":  "2026-12-26T20:34:02.0066289-03:00",
+    "release_approved":  false,
+    "game_code_changed_by_review":  false,
+    "source_checks_passed":  [
+                                 "humanoid_conversion",
+                                 "dlc3_catalog",
+                                 "dlc3",
+                                 "graphics",
+                                 "dlc",
+                                 "menu_smoke",
+                                 "smoke",
+                                 "controles -- --partida",
+                                 "navigation",
+                                 "detection",
+                                 "skins_gallery"
+                             ],
+    "source_checks_failed":  [
+                                 "reactions: Zona de pie detectada",
+                                 "reactions: Pie: colapsa en el acto"
+                             ],
+    "failure_repeated_on_source":  true,
+    "failure_reproduced_in_windows_exported_pck":  true,
+    "baseline_reactions_passed":  true,
+    "hitbox_probe":  {
+                         "phase":  0.25,
+                         "maximum_model_space_delta_m":  0.43853932619095,
+                         "profiles":  [
+                                          0,
+                                          1,
+                                          19,
+                                          20,
+                                          39
+                                      ],
+                         "render_frames_per_profile":  64,
+                         "cpu_frames_per_profile":  32
+                     },
+    "other_dlcs":  {
+                       "profiles":  20,
+                       "functional_checks_passed":  true,
+                       "original_meshes_and_palette_unchanged_since_51d27fc":  true,
+                       "batches":  60,
+                       "visual_exhaustive_review":  false,
+                       "frames":  32
+                   },
+    "packages":  {
+                     "known_browser_warning":  "Occlusion culling is disabled at build-time",
+                     "windows_reactions":  "FAIL: two foot assertions",
+                     "browser":  "Chromium headless / SwiftShader",
+                     "web_metadata_and_120_meshes":  "OK",
+                     "windows_metadata_and_120_meshes":  "OK",
+                     "windows_basic_dlc3":  "OK",
+                     "web_browser_smoke":  "OK"
+                 },
+    "benchmark_review":  {
+                             "new_gpu_measurement":  false,
+                             "conditions":  "tests/evidence/dlc3_40/conditions.json",
+                             "ultra_60_measured_met":  true,
+                             "high_120_stable_met":  false,
+                             "saved_aggregate_vs_raw_frames":  "OK: 8 views x 600 frames"
+                         },
+    "backup_destination":  "origin/backup/dlc3-v1.062-final-review",
+    "remote_main_before":  "ba7c1fdaf9f0d39a4054b956e66846ae30a8854f",
+    "publication_requested":  false
+}

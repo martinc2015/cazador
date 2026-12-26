@@ -1,4 +1,114 @@
-# DLC3 ? 40 perfiles, animaci?n y rendimiento (sobre `51d27fc`, 26/12/2026)
+# DLC3 1.062 — Revisión final sobre `3b2a82b` (26/12/2026)
+
+**Resultado: respaldo de desarrollo; NO aprobado para publicar.** Se encontró una
+regresión reproducible en impactos al pie y una desincronización entre las poses
+visuales y las usadas por los hitboxes. Esta revisión no modifica código de juego,
+modelos, shaders, animaciones, materiales ni ajustes de rendimiento. Los resultados
+siguientes reemplazan las conclusiones anteriores cuando difieran.
+
+## Regresión confirmada y pendiente prioritario
+
+- `tests/reactions.gd` falla dos veces en 1.062 con **«Zona de pie detectada»** y
+  **«Pie: colapsa en el acto»**. Se reproduce también contra el PCK Windows exportado.
+- El mismo test pasa en una copia aislada del commit `51d27fc`, anterior a la
+  ampliación a 40 perfiles y 64 muestras. El test y `pedestrian_sight.gd` no cambiaron
+  entre ambos commits: no es un fallo antiguo ya presente en ese punto de partida.
+- El render de DLC3 usa `crowd.frame_count == 64`, pero `pedestrian_sight.gd:34-37`
+  conserva `phase_frac*32`, `type*32` y `%32`. Los hitboxes leen otra fase y, para
+  varios perfiles, filas de otro rig dentro de la paleta nueva. Por tanto, no se
+  puede afirmar que la integración de animación e impactos esté completa.
+- Una sonda de lectura, fase 0,25 y perfiles 0/1/19/20/39, comparó el muestreo CPU
+  con las filas de 64 muestras correspondientes: diferencia máxima de **0,438539 m
+  en espacio de modelo** para el punto del pie probado. No es un máximo de todas
+  las fases ni de todos los puntos del cuerpo.
+- El audit interno de clasificación y sus 200 caídas consolidadas pasa, pero eso
+  no valida la correspondencia con la pose visual: comparte el mismo muestreo CPU.
+- **No se corrigió ni se relajó la prueba**, respetando el pedido de revisión sin
+  nuevas mejoras. Próxima tarea: sincronizar el muestreo CPU con la paleta efectiva
+  conservando 32 muestras en los otros modos, y volver a validar impactos, zonas,
+  lados, caídas, 40 perfiles y ambas plataformas antes de publicar.
+
+Evidencia reproducible: `tests/evidence/dlc3_40/final_review/`, con los logs del
+fallo, repetición, PCK Windows, baseline 51d27fc y sonda numérica. El archivo
+`hitbox_sampling_probe.gd.txt` puede copiarse a `.godot/` como `.gd` para repetir
+la lectura sin cambiar el juego. `report.json` resume las comprobaciones.
+
+## Comprobaciones realizadas en esta revisión
+
+- Leído `AGENTS.md`. Pruebas headless con audio Dummy, sin ventana visible, sin
+  controlar el escritorio. Navegador Chromium headless con audio silenciado.
+- **11 pruebas de fuente pasan:** humanoid_conversion, dlc3_catalog, dlc3, graphics,
+  dlc, menu_smoke, smoke, controles (`--partida`), navigation, detection y
+  skins_gallery. **Una prueba falla:** reactions, con las dos aserciones indicadas.
+- Catálogo: **40 perfiles / 120 mallas / tres LOD / 900 peatones**, paleta de 64
+  muestras, stride y atributos verificados por las pruebas existentes. No se
+  regeneraron los modelos ni se repitió el desarrollo del conversor GLB → `.res`.
+- Otros DLC: tests funcionales de DLC/DLC2, menú, controles, navegación y detección
+  pasan. Los recursos originales de `assets/peatones`, `graphics.gd` y las escenas
+  base no cambiaron respecto de 51d27fc; los valores por defecto siguen siendo
+  **20 perfiles / 32 muestras / 60 lotes**. No se detectaron regresiones allí dentro
+  de estas comprobaciones; no se afirma una comparación visual exhaustiva.
+- Paquetes Windows y Web existentes en `.godot/dlc3-expansion/`: ambas metadata
+  coinciden exactamente con `build_info.json`: **1.062**, autor **martinc2015**,
+  código **3b2a82b9d321533fa8b8af1e549ae31fa52acd05**, fecha **26/12/2026 - 20:19 hs**.
+  Ambos PCK cargan sus 120 mallas y el catálogo 40/64. La prueba básica de DLC3
+  pasa contra Windows PCK; la ampliada de reacciones falla como se documenta arriba.
+- Web runtime: menú → DLC3 → ciudad_lista, **OK**, sin errores GDScript ni
+  excepciones JS. Se registra la advertencia conocida de la plantilla Web sobre
+  occlusion culling deshabilitado. SwiftShader no mide rendimiento de la RX 6600.
+- Revisadas las capturas archivadas de rostros y la captura actual del smoke Web.
+  Persisten las limitaciones ya documentadas de tarjetas de cabello, bordes de
+  prendas y pérdida de rasgos si se amplía artificialmente el LOD lejano.
+- La revisión conserva los paquetes originales y su metadata: el nuevo commit
+  documenta el análisis, no reconstruye ni cambia el contenido jugable de 1.062.
+
+## Benchmarks reales guardados, auditados sin una nueva medición GPU
+
+Se recalcularon promedio y 1% low desde los **600 registros por vista**, para las
+cuatro vistas en Alto y Ultra; coinciden con los CSV agregados dentro del redondeo.
+Condiciones originales: RX 6600, Godot 4.7.2, Vulkan Forward+, **1920×1080 nativo**,
+escala 1.0, VSync off, 900 peatones, seed 1020, 300 warmup/vista, física live a 60 Hz,
+FX calentados y cadencia STEP=0.115. No se ejecutaron benchmarks nuevos en esta
+revisión ni se reutilizaron los FPS sobreestimados del antiguo método de espera.
+
+| Perfil | Vista | FPS promedio | 1% low | P99 ms |
+| --- | --- | ---: | ---: | ---: |
+| Alto | inicio | 149.75 | 125.04 | 7.547 |
+| Alto | cruce | 153.25 | 116.86 | 7.342 |
+| Alto | lateral | 196.15 | 159.98 | 6.019 |
+| Alto | disparo | 132.59 | 117.92 | 8.360 |
+| Ultra | inicio | 101.71 | 77.61 | 12.279 |
+| Ultra | cruce | 94.79 | 80.77 | 11.448 |
+| Ultra | lateral | 97.37 | 90.61 | 10.941 |
+| Ultra | disparo | 84.36 | 77.97 | 12.600 |
+
+Ultra cumple 60 FPS incluso en 1% low en las vistas medidas. **Alto no cumple
+120 FPS estrictamente estables:** cruce/disparo tienen 1% low de 116,86/117,92.
+Este pendiente se mantiene; los promedios superiores a 120 no lo eliminan.
+Los CSV stress baseline/intermedios no son un A/B directo de los live finales.
+
+## Estado de Git y continuidad
+
+- Código revisado: `3b2a82b`; implementación principal: `5ae079b`, sobre `51d27fc`.
+- Destino autorizado del respaldo: **origin/backup/dlc3-v1.062-final-review**.
+  Se comprobó que el único workflow publica por push a `main`, y que el job exige
+  `github.ref == 'refs/heads/main'`. No se cambia el workflow ni se publica a main.
+- El commit de revisión se marca `[same version]`: conserva la versión 1.062 con
+  el mecanismo existente. Se guardan solo esta documentación y la evidencia de
+  revisión; no se incluyen cambios ajenos de audio, imágenes ni UIDs preexistentes.
+- El resultado del push y el hash final se verifican después del commit mediante
+  la referencia remota. No se registra anticipadamente un push como exitoso.
+- La copia temporal de 51d27fc se utilizó únicamente para comparación. No modifica
+  el checkout de desarrollo ni los recursos compartidos.
+
+**Orden para retomar:** 1) resolver el desacople hitbox 32/64 y poner reactions en
+verde; 2) repetir la validación completa de Windows/Web; 3) atender el margen de
+rendimiento pendiente en Alto; 4) continuar el pulido visual ya documentado.
+No publicar ni integrar esta revisión a main antes de resolver el bloqueo.
+
+---
+
+## Historial de implementación anterior a esta revisión
 
 Estado local, sin publicar ni hacer push. Esta secci?n reemplaza los pendientes
 anteriores; se conserva el historial debajo para no repetir trabajo resuelto.

@@ -1,0 +1,33 @@
+﻿extends SceneTree
+func _initialize():
+ call_deferred("run")
+func run():
+ var city = load("res://city.tscn").instantiate()
+ city.game_mode = "dlc3"
+ city.crowd_route_seed = 1020
+ root.add_child(city)
+ await process_frame
+ var crowd = city.get_node("Peatones")
+ crowd.set_physics_process(false)
+ crowd.set_process(false)
+ var sight = city.get_node("Accion").sight
+ var max_delta = 0.0
+ for style in [0,1,19,20,39]:
+  var npc: Dictionary
+  for candidate in crowd.walkers:
+   if candidate.type == style:
+    npc = candidate
+    break
+  npc.gait = Color(.25,0.,.5,0.)
+  for key in ["stride_phase","reaction","reaction_phase"]:
+   npc.erase(key)
+  var point = Vector3(.11,.05,.18)
+  var cpu = sight._pose(npc,5,point)
+  var expected = sight._bone(style*crowd.frame_count+int(.25*crowd.frame_count),5,point)*Vector3(-1,1,-1)
+  var distance = cpu.distance_to(expected)
+  max_delta = maxf(max_delta,distance)
+  print("PROFILE ",style," phase=.25 foot CPU=",cpu," expected64=",expected," delta_m=",distance)
+ print("HITBOX SAMPLING frame_count=",crowd.frame_count," max_delta_m=",max_delta)
+ city.queue_free()
+ await process_frame
+ quit()

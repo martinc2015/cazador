@@ -1,7 +1,8 @@
 """Package existing CC0 MakeHuman intermediates, real LODs and blink as one GLB.
 
-No downloads or body/rig changes. Angle-weighted normals improve shading on the
-uneven face/hand topology without adding geometry. Run from the project root:
+No downloads. The default preserves body geometry and rig; an optional refinement
+callback is reused by the DLC3 catalog builder without moving rig pivots.
+Angle-weighted normals improve shading without adding geometry. Run from root:
 python tools/pack_makehuman_glb.py C:/tmp 0 .godot/dlc3-conversion/makehuman_00.glb
 """
 import argparse
@@ -13,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 
-def pack(folder, style, output):
+def pack(folder, style, output, transform=None):
     doc = json.loads((folder / f"{style}.gltf").read_text())
     data = bytearray((folder / doc["buffers"][0]["uri"]).read_bytes())
 
@@ -44,6 +45,10 @@ def pack(folder, style, output):
     original_normals = read(attrs["NORMAL"], "<f4", 3)
     triangles = read(primitive["indices"], "<u4", 1).reshape(-1, 3)
     parts = read(attrs["TEXCOORD_1"], "<f4", 2)[:, :1]
+    source_positions = positions.copy()
+    if transform is not None:
+        positions = transform(positions, parts[:, 0] * 8).astype("<f4")
+        attrs["POSITION"] = add(positions, "VEC3")
     # Smooth UV seams within a fabric, keeping boundaries between parts intact.
     _, groups = np.unique(np.column_stack([positions, parts]), axis=0, return_inverse=True)
     normals = np.zeros((groups.max() + 1, 3), dtype=np.float64)
@@ -62,6 +67,8 @@ def pack(folder, style, output):
     blink = np.fromfile(folder / f"{style}-blink.raw", dtype="<f4").reshape(-1, 3)
     if blink.shape != positions.shape or not np.isfinite(blink).all():
         raise ValueError("Blink stream does not match source vertices")
+    if transform is not None:
+        blink = (transform(source_positions + blink, parts[:, 0] * 8) - positions).astype("<f4")
     primitive["targets"] = [{"POSITION": add(blink, "VEC3")}]
     doc["meshes"][0]["extras"] = {"targetNames": ["blink"]}
     doc["meshes"][0]["weights"] = [0.0]

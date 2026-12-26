@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ku8pmkl4lvj0"
+
+[deps]
+
+files=["res://tests/evidence/dlc3_40/refined20_high_stress.avg.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.p1.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.avg.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.p95.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.p99.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.draw.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.primitives.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.gpu.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.cpu.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.cpu.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.static.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.vram.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.objects.translation"]
+
+source_file="res://tests/evidence/dlc3_40/refined20_high_stress.csv"
+dest_files=["res://tests/evidence/dlc3_40/refined20_high_stress.avg.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.p1.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.avg.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.p95.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.p99.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.draw.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.primitives.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.gpu.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.cpu.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.cpu.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.static.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.vram.translation", "res://tests/evidence/dlc3_40/refined20_high_stress.objects.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

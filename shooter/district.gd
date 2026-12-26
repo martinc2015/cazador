@@ -76,16 +76,37 @@ func setup(city) -> void:
 
 func _exit_tree() -> void:
 	if armed:
+		_restore_ssao_quality()
 		var viewport := get_viewport()
 		viewport.use_occlusion_culling = original_occlusion
 		viewport.use_debanding = original_deband
 		viewport.screen_space_aa = original_aa
 		viewport.texture_mipmap_bias = original_sharpness
 
+func _restore_ssao_quality() -> void:
+	RenderingServer.environment_set_ssao_quality(
+		ProjectSettings.get_setting("rendering/environment/ssao/quality",2),
+		ProjectSettings.get_setting("rendering/environment/ssao/half_size",true),
+		ProjectSettings.get_setting("rendering/environment/ssao/adaptive_target",.5),
+		ProjectSettings.get_setting("rendering/environment/ssao/blur_passes",2),
+		ProjectSettings.get_setting("rendering/environment/ssao/fadeout_from",50.),
+		ProjectSettings.get_setting("rendering/environment/ssao/fadeout_to",300.))
+
 func configure(city,level: int,advanced: bool) -> void:
 	var env: Environment = city.environment
 	var vp := get_viewport()
 	var ultra := advanced and level == 3
+	# DLC3 daylight: one directional shadow is sufficient under street fixtures.
+	# Six point-light shadow views per lamp were the dominant Ultra crowd cost.
+	if advanced and level >= 2:
+		vp.msaa_3d = Viewport.MSAA_2X if level == 2 else Viewport.MSAA_4X
+		city.get_node("Peatones").lod_distances = Vector3(8,28,82) if level == 2 else Vector3(12,36,96)
+		city.sun.directional_shadow_max_distance = 104. if level == 2 else 136.
+		RenderingServer.directional_shadow_atlas_set_size(2048 if level == 2 else 4096,false)
+		if level == 2:
+			RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_MEDIUM,true,.5,2,50.,300.)
+		else:
+			_restore_ssao_quality()
 	vp.use_debanding = advanced and level >= 1
 	vp.texture_mipmap_bias = -.16 if level >= 2 else (-.06 if level == 1 else 0.)
 	vp.use_occlusion_culling = advanced
@@ -132,7 +153,7 @@ func configure(city,level: int,advanced: bool) -> void:
 		lamp.omni_range = 5.4 if level >= 2 else 5.1
 		lamp.light_energy = .60 if level >= 2 else .53
 		lamp.light_indirect_energy = .8
-		lamp.shadow_enabled = ultra
+		lamp.shadow_enabled = false
 	city.get_node("Peatones").configure_shooter(blocks,level)
 
 func pane(cell: Vector2i,p: Vector3,size: Vector3,mat: String) -> void:

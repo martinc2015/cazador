@@ -37,6 +37,22 @@ var spark_mesh := BoxMesh.new()
 var mist_shader := ShaderMaterial.new()
 var muzzle_light_t := 0.0
 var _fx_warmed := false
+var spare_drops: Array[CPUParticles3D] = []
+var spare_mists: Array[CPUParticles3D] = []
+
+func _reserve_fx() -> void:
+	# Allocate CPU particle buffers before combat, outside the active pool counts.
+	if detail <= 0 or not effects.is_empty() or not spare_drops.is_empty():
+		return
+	for i in BURST_LIMITS[detail]:
+		_burst(Vector3(0,-100,0))
+	spare_drops.assign(effects)
+	spare_mists.assign(mists)
+	effects.clear()
+	mists.clear()
+	for particle in spare_drops + spare_mists:
+		particle.emitting = false
+		particle.visible = false
 
 func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	player = p
@@ -90,6 +106,7 @@ func _prewarm_fx() -> void:
 	# Warm shaders/material paths without leaving pool entries that tests count.
 	if detail <= 0:
 		return
+	_reserve_fx()
 	var p := CPUParticles3D.new()
 	p.emitting = false
 	p.one_shot = true
@@ -121,7 +138,15 @@ func _prewarm_fx() -> void:
 	crowd.add_child(s)
 	s.restart()
 	s.emitting = true
+	# Warm the actual render paths in the camera frustum. The previous origin
+	# could be behind a building; a culled emitter never compiles its pipeline.
+	var warm_point: Vector3 = player.camera.global_position-player.camera.global_basis.z*2.
+	for particle in [p,m,s]:
+		particle.global_position = warm_point
+		particle.scale = Vector3.ONE*.0001
 	await get_tree().process_frame
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
 	if is_instance_valid(p): p.queue_free()
 	if is_instance_valid(m): m.queue_free()
 	if is_instance_valid(s): s.queue_free()
@@ -137,6 +162,8 @@ func _update_quality() -> void:
 		return
 	detail = next
 	blaster.set_detail(detail)
+	if _fx_warmed:
+		_reserve_fx()
 	while effects.size() > BURST_LIMITS[detail]:
 		effects.pop_front().queue_free()
 	while mists.size() > BURST_LIMITS[detail]:
@@ -292,6 +319,8 @@ func _burst(point: Vector3, down := false) -> void:
 	var p: CPUParticles3D
 	if effects.size() >= BURST_LIMITS[detail]:
 		p = effects.pop_front()
+	elif not spare_drops.is_empty():
+		p = spare_drops.pop_back()
 	else:
 		p = CPUParticles3D.new()
 		p.emitting = false
@@ -314,6 +343,7 @@ func _burst(point: Vector3, down := false) -> void:
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		crowd.add_child(p)
 	effects.append(p)
+	p.visible = true
 	p.emitting = false
 	p.amount = DROP_COUNTS[detail]
 	p.global_position = point
@@ -334,6 +364,8 @@ func _spawn_mist(point: Vector3, down := false) -> void:
 	var m: CPUParticles3D
 	if mists.size() >= BURST_LIMITS[detail]:
 		m = mists.pop_front()
+	elif not spare_mists.is_empty():
+		m = spare_mists.pop_back()
 	else:
 		m = CPUParticles3D.new()
 		m.emitting = false
@@ -354,8 +386,13 @@ func _spawn_mist(point: Vector3, down := false) -> void:
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		crowd.add_child(m)
 	mists.append(m)
+	m.visible = true
 	m.emitting = false
 	m.amount = 4 if detail == 1 else (7 if detail == 2 else 10)
+	# Keep the dense droplet silhouette; reduce overlapping translucent layers
+	# slightly in Alto to leave frame-time headroom at native 1080p.
+	if detail == 3 and graphics.level == 2:
+		m.amount = 8
 	m.global_position = point
 	m.lifetime = 0.34 if down else 0.28
 	m.initial_velocity_min = 0.25

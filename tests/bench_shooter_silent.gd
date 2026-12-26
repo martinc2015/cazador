@@ -1,7 +1,9 @@
 ﻿extends SceneTree
 ## Benchmark DLC3 sin foco/ventana visible. GPU real (no headless).
-## Uso:
-##   Godot_console.exe --path . -- --script res://tests/bench_shooter_silent.gd --output DIR --quality 2 --samples 600 --warmup 180
+## Launch with tests/run_isolated_render.py on its private desktop.
+## Godot arguments: --path . --disable-vsync --audio-driver Dummy
+## --script res://tests/bench_shooter_silent.gd -- --output DIR --quality 2
+## --samples 600 --warmup 300 --seed 1020 --live
 func _initialize() -> void:
 	call_deferred("run")
 
@@ -26,13 +28,15 @@ func _no_focus_window() -> void:
 		ds.window_set_position(Vector2i(-3200, -3200))
 
 func _parse_args() -> Dictionary:
-	var out := {"output":"","quality":2,"samples":600,"warmup":180,"seed":1020,
+	var out := {"output":"","quality":2,"samples":600,"warmup":180,"seed":1020,"live":false,
 		"no_ssil":false,"no_ssr":false,"no_volfog":false,"msaa":-1,"shadow_atlas":-1,"shadow_range":-1}
 	var args := OS.get_cmdline_user_args()
 	var i := 0
 	while i < args.size():
 		var a := str(args[i])
 		match a:
+			"--live":
+				out.live = true; i += 1; continue
 			"--output":
 				if i + 1 < args.size(): out.output = args[i+1]; i += 2; continue
 			"--quality":
@@ -97,11 +101,9 @@ func run() -> void:
 	_log("viewport=" + str(root.size) + " scale=" + str(root.scaling_3d_scale))
 	var city = load("res://city.tscn").instantiate()
 	city.game_mode = "dlc3"
+	city.crowd_route_seed = int(cfg.seed)
 	city.graphics.desktop_start = int(cfg.quality)
 	city.graphics.config_path = "user://test-shooter-no-config.cfg"
-	var crowd_pre = city.get_node_or_null("Peatones")
-	if crowd_pre and int(cfg.seed) >= 0:
-		crowd_pre.route_seed = int(cfg.seed)
 	root.add_child(city)
 	_log("scene_added")
 	city.graphics.desktop_auto = false
@@ -126,8 +128,12 @@ func run() -> void:
 	player._set_locked_state(true)
 	var crowd = city.get_node("Peatones")
 	var action = city.get_node_or_null("Accion")
-	crowd.set_physics_process(false)
-	crowd.set_process(false)
+	if crowd == null or action == null or crowd.walkers.size() != 900:
+		_log("INVALID: DLC3 scene/action/crowd failed to initialise")
+		quit(1)
+		return
+	crowd.set_physics_process(bool(cfg.live))
+	crowd.set_process(bool(cfg.live))
 	_log("level=" + str(city.graphics.level) + " walkers=" + str(crowd.walkers.size()))
 	var views := [
 		["inicio", Vector3(7.7,.146,21), .26, -.015],
@@ -146,10 +152,17 @@ func run() -> void:
 		player.position = v[1]
 		player.rotation.y = v[2]
 		player.head.rotation.x = v[3]
+		var warm_shot := Time.get_ticks_usec()
 		for w in int(cfg.warmup):
-			crowd._physics_process(1./60.)
-			crowd.walk_time += 1./60.
-			crowd._process(1./60.)
+			# Steady-state FX must be warmed just like scene shaders. Cold-shot
+			# behaviour is covered separately by the application prewarm path.
+			if str(v[0]) == "disparo" and action and (Time.get_ticks_usec() >= warm_shot if cfg.live else w%8 == 0):
+				action._burst(player.global_position-player.camera.global_transform.basis.z*2.,false)
+				warm_shot = Time.get_ticks_usec()+int(action.STEP*1000000.)
+			if not cfg.live:
+				crowd._physics_process(1./60.)
+				crowd.walk_time += 1./60.
+				crowd._process(1./60.)
 			await process_frame
 		var frame_ms: Array = []
 		var gpu_ms: Array = []
@@ -158,21 +171,30 @@ func run() -> void:
 		var draw_calls := 0
 		var primitives := 0
 		RenderingServer.viewport_set_measure_render_time(rid,true)
+		await RenderingServer.frame_post_draw
+		var previous_frame := Time.get_ticks_usec()
+		var next_shot := previous_frame
+		var raw_rows: Array[String] = ["frame,frame_ms,gpu_ms,cpu_logic_ms"]
 		for s in int(cfg.samples):
-			crowd._physics_process(1./60.)
-			crowd.walk_time += 1./60.
-			if str(v[0]) == "disparo" and action and s % 8 == 0:
-				action._burst(player.global_position - player.camera.global_transform.basis.z * 2.0, false)
 			var cpu0 := Time.get_ticks_usec()
-			crowd._process(1./60.)
+			if not cfg.live:
+				crowd._physics_process(1./60.)
+				crowd.walk_time += 1./60.
+			var fire := Time.get_ticks_usec() >= next_shot if cfg.live else s%8 == 0
+			if str(v[0]) == "disparo" and action and fire:
+				action._burst(player.global_position - player.camera.global_transform.basis.z * 2.0, false)
+				next_shot = Time.get_ticks_usec()+int(action.STEP*1000000.)
+			if not cfg.live:
+				crowd._process(1./60.)
 			var cpu1 := Time.get_ticks_usec()
-			var t0 := Time.get_ticks_usec()
 			await RenderingServer.frame_post_draw
 			var t1 := Time.get_ticks_usec()
-			frame_ms.append(float(t1-t0)/1000.0)
-			cpu_logic_ms.append(float(cpu1-cpu0)/1000.0)
+			frame_ms.append(float(t1-previous_frame)/1000.0)
+			previous_frame = t1
+			cpu_logic_ms.append(float(cpu1-cpu0)/1000.0 if not cfg.live else Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.)
 			cpu_render_ms.append(float(RenderingServer.viewport_get_measured_render_time_cpu(rid)))
 			gpu_ms.append(float(RenderingServer.viewport_get_measured_render_time_gpu(rid)))
+			raw_rows.append("%d,%.4f,%.4f,%.4f" % [s,frame_ms.back(),gpu_ms.back(),cpu_logic_ms.back()])
 			if s == int(cfg.samples)-1:
 				draw_calls = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 				primitives = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
@@ -201,6 +223,9 @@ func run() -> void:
 		var objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
 		var line := "%s,%.2f,%.2f,%.3f,%.3f,%.3f,%d,%d,%.3f,%.3f,%.3f,%.2f,%.2f,%d" % [v[0],avg_fps,p1_fps,avg_ms,p95,p99,draw_calls,primitives,gpu_avg,cpu_render_avg,cpu_logic_avg,static_mem_mb,vram_mb,objects]
 		_log("RESULT " + line)
+		var raw := FileAccess.open(output.path_join("frames_%s.csv" % v[0]),FileAccess.WRITE)
+		raw.store_string("\n".join(raw_rows)+"\n")
+		raw.close()
 		rows.append(line)
 		_save_csv(csv_path, rows)
 		await RenderingServer.frame_post_draw

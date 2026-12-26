@@ -1,0 +1,49 @@
+{
+  "base_commit": "51d27fc",
+  "renderer": "Vulkan Forward+",
+  "adapter": "AMD Radeon RX 6600",
+  "godot": "4.7.2 stable",
+  "resolution": [
+    1920,
+    1080
+  ],
+  "scale_3d": 1.0,
+  "vsync": false,
+  "audio": "Dummy",
+  "desktop": "private never activated",
+  "profiles": 40,
+  "pedestrians": 900,
+  "lods": 3,
+  "samples_per_view": 600,
+  "warmup_frames_per_view": 300,
+  "route_seed": 1020,
+  "mode": "live 60 Hz physics; real STEP=0.115 FX cadence; warmed FX",
+  "high": {
+    "msaa": 2,
+    "shadow_atlas": 2048,
+    "shadow_range": 104,
+    "ssao": "medium half-size",
+    "ssil": false,
+    "ssr": false,
+    "volumetric_fog": false,
+    "lod_distances": [
+      8,
+      28,
+      82
+    ]
+  },
+  "ultra": {
+    "msaa": 4,
+    "shadow_atlas": 4096,
+    "shadow_range": 136,
+    "ssao": "project high",
+    "ssil": true,
+    "ssr": true,
+    "volumetric_fog": true,
+    "lod_distances": [
+      12,
+      36,
+      96
+    ]
+  }
+}

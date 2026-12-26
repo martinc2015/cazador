@@ -73,7 +73,12 @@ func named_weights() -> void:
 func run() -> void:
 	named_weights()
 	var args := OS.get_cmdline_user_args()
-	var folder := args[0] if not args.is_empty() else "res://shooter/people"
+	if args.is_empty():
+		print("Converter named-bone/weight regression: errors=",errors)
+		quit(1 if errors else 0)
+		return
+	# Optional legacy round-trip comparison, not the intentionally refined catalog.
+	var folder := args[0]
 	var image: Image = load("res://assets/peatones/walk.res").get_image()
 	var maximum_drift := 0.0
 	var changed_normals := 0

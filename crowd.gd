@@ -98,15 +98,17 @@ func configure_shooter(blocks: Array[Rect2], quality: int) -> void:
 		shared_material.set_shader_parameter("filtered_skin",not OS.has_feature("web"))
 		var source: Image = shared_material.get_shader_parameter("walk").get_image()
 		source.convert(Image.FORMAT_RGBAH)
-		var strides := Image.create_empty(45,33*VARIANTS,false,Image.FORMAT_RGBAH)
-		for i in VARIANTS:
-			strides.blit_rect(source,Rect2i(0,i*32,45,32),Vector2i(0,i*33))
-			strides.blit_rect(source,Rect2i(0,i*32,45,1),Vector2i(0,i*33+32))
+		var strides := Image.create_empty(45,(frame_count+1)*variant_count,false,Image.FORMAT_RGBAH)
+		for i in variant_count:
+			strides.blit_rect(source,Rect2i(0,i*frame_count,45,frame_count),Vector2i(0,i*(frame_count+1)))
+			strides.blit_rect(source,Rect2i(0,i*frame_count,45,1),Vector2i(0,i*(frame_count+1)+frame_count))
 		shared_material.set_shader_parameter("stride",ImageTexture.create_from_image(strides))
 		far_material = shared_material.duplicate()
 		far_material.set_shader_parameter("fine_detail",false)
+		far_material.set_shader_parameter("low_detail",true)
+		far_material.set_shader_parameter("use_pbr_maps",false)
 		far_material.set_shader_parameter("relief",null)
-		for i in range(VARIANTS,batches.size()):
+		for i in range(variant_count,batches.size()):
 			get_child(i).material_override = far_material
 	far_material.set_shader_parameter("mip_bias",shared_material.get_shader_parameter("mip_bias"))
 	shared_material.set_shader_parameter("portrait",quality >= 1)
@@ -431,6 +433,10 @@ var previous_projection := Projection()
 
 
 func _style_for(serial: int) -> int:
+	var base := _base_style_for(serial)
+	return base+20 if dlc3_models and variant_count == 40 and (serial/20)%2 == 1 else base
+
+func _base_style_for(serial: int) -> int:
 	if serial >= BASE_PEDESTRIAN_COUNT:
 		var extra := serial - BASE_PEDESTRIAN_COUNT
 		if extra >= PREVIOUS_EXTRA:
@@ -481,11 +487,17 @@ func _route_for(serial: int) -> Dictionary:
 var route_seed := -1
 ## DLC3 pilot only. Other modes retain their original 20 MakeHuman meshes.
 var dlc3_models := false
+var variant_count := VARIANTS
+var frame_count := 32
+const Dlc3Catalog := preload("res://shooter/people/catalog.gd")
 
 func setup(target: Node3D, count: int = PEDESTRIAN_COUNT) -> void:
 	if not walkers.is_empty():
 		return
 	player = target
+	if dlc3_models:
+		variant_count = Dlc3Catalog.PROFILES.size()
+		frame_count = Dlc3Catalog.FRAMES
 	if navigation == null:
 		navigation = Paths.new()
 	rng.seed = 952438
@@ -497,16 +509,19 @@ func setup(target: Node3D, count: int = PEDESTRIAN_COUNT) -> void:
 	else:
 		route_rng.randomize()
 	route_shift = Vector3i(route_rng.randi_range(0,143),route_rng.randi_range(0,207),route_rng.randi_range(0,103))
-	visible_slots.resize(VARIANTS*3)
-	batch_bounds.resize(VARIANTS*3)
+	visible_slots.resize(variant_count*3)
+	batch_bounds.resize(variant_count*3)
 	shared_material = material()
+	if dlc3_models:
+		shared_material.set_shader_parameter("walk",load("res://shooter/people/walk.res"))
+		shared_material.set_shader_parameter("walk_frames",frame_count)
 	var slots := PackedInt32Array()
-	slots.resize(VARIANTS)
+	slots.resize(variant_count)
 	for i in count:
 		slots[_style_for(i)] += 1
-	for batch in range(VARIANTS*3):
-		var style := batch%VARIANTS
-		var level := int(batch/VARIANTS)
+	for batch in range(variant_count*3):
+		var style := batch%variant_count
+		var level := int(batch/variant_count)
 		if OS.has_feature("web") and batch>0 and batch%8==0:
 			await get_tree().process_frame
 		var mm := MultiMesh.new()
@@ -534,7 +549,7 @@ func setup(target: Node3D, count: int = PEDESTRIAN_COUNT) -> void:
 		route.floor_y = surface_height(route.route_pos)
 		route.merge({"type":type,"lod":2,"age":appearance.age,"serial":i,"space_offset":Vector2.ZERO,"space_bend":Vector2.ZERO,"space_ready":false,"contacts":[],
 			"adult":appearance.adult,"presentation":appearance.presentation,"abdomen_expuesto":appearance.abdomen_expuesto,
-			"pelo_corto":type in SHORT_HAIR_STYLES,
+			"pelo_corto":(type%20) in SHORT_HAIR_STYLES,
 			"tall":rng.randf_range(0.91,1.08) * (0.985 if appearance.presentation == "mujer" else 1.03),
 			"wide":rng.randf_range(0.93,1.10) * (0.985 if appearance.presentation == "mujer" else 1.015)},true)
 		route.merge(marks,true)
@@ -891,7 +906,7 @@ func _process(delta: float) -> void:
 			if _outside_view(center, planes):
 				continue
 		_push_visible(npc, here, npc.lod)
-	for style in range(VARIANTS*3):
+	for style in range(variant_count*3):
 		if visible_slots[style] > 0:
 			batches[style].custom_aabb = batch_bounds[style]
 		if batches[style].visible_instance_count != visible_slots[style]:
@@ -907,7 +922,7 @@ func _outside_view(center: Vector3, planes: Array[Plane], radius := 2.1) -> bool
 # Pack only nearby pedestrians into the shared meshes. Off-range walkers still
 # advance on their routes, but don't submit even hidden or degenerate triangles.
 func _push_visible(npc: Dictionary, here: Vector2, level: int) -> void:
-	var style: int = npc.type + VARIANTS*level
+	var style: int = npc.type + variant_count*level
 	var slot := visible_slots[style]
 	visible_slots[style] += 1
 	var bounds := BODY_BOUNDS
@@ -992,14 +1007,16 @@ static func mesh_asset(style: int, level: int) -> String:
 	return "res://assets/peatones/humano_%02d_%s.res" % [style,["cerca","medio","lejos"][level]]
 
 func active_mesh_asset(style: int, level: int) -> String:
-	if dlc3_models and style == 0:
-		var pilot := "res://shooter/people/humano_00_%s.res" % [ ["cerca","medio","lejos"][level] ]
+	if dlc3_models:
+		var pilot := "res://shooter/people/humano_%02d_%s.res" % [style,["cerca","medio","lejos"][level]]
 		if ResourceLoader.exists(pilot):
 			return pilot
-	return mesh_asset(style,level)
+	return mesh_asset(style%20,level)
 
 func _look(style: int) -> Dictionary:
-	return {"garment":GARMENTS[style],"age":AGES[style],"adult":true,
+	var age_offset := int(Dlc3Catalog.PROFILES[style].age_offset) if dlc3_models else 0
+	style = style%20
+	return {"garment":GARMENTS[style],"age":AGES[style]+age_offset,"adult":true,
 		"presentation":"mujer" if style%2==0 else "hombre","abdomen_expuesto":GARMENTS[style]=="deportivo"}
 
 # Seven bits fit in the existing MultiMesh channel, including on Compatibility.

@@ -4,7 +4,9 @@ uniform bool fine_detail = false;
 uniform bool shooter = false;
 uniform bool filtered_skin = false;
 uniform bool portrait = false;
+uniform bool low_detail = false;
 uniform float walk_time = -1.;
+uniform int walk_frames = 32;
 uniform vec2 fade_range;
 varying flat float coverage;
 uniform sampler2D relief : filter_linear_mipmap, repeat_disable;
@@ -46,7 +48,7 @@ void vertex(){
 	float identity=shooter?palette_seed:INSTANCE_CUSTOM.r;
 	variation=fract(identity*5.7+palette_seed*.71+style*.37);
 	float personality=variation*2.-1.;
-	if(shooter){
+	if(shooter && !low_detail){
 		// Shape head, neck, accessories and scalp as one volume in bind space.
 		float head_mask=smoothstep(1.49,1.6,VERTEX.y);
 		float jaw=head_mask*(1.-smoothstep(1.55,1.65,VERTEX.y));
@@ -67,6 +69,7 @@ void vertex(){
 			VERTEX+=NORMAL*(.0019+fold);
 		}
 	}
+	if(!low_detail){
 	// Shape the trunk in bind pose. Keep the tracked navel and both hems fixed.
 	float body_seed=variation*2.-1.;
 	float shoulder_band=smoothstep(1.24,1.44,VERTEX.y)*(1.-smoothstep(1.46,1.62,VERTEX.y));
@@ -89,22 +92,23 @@ void vertex(){
 		// Keep the hip inside the waistband as the pelvis turns.
 		VERTEX.x*=1.-.024*smoothstep(.91,.946,y)*(1.-smoothstep(.964,1.015,y))*torso;
 	}
+	}
 	bool down=INSTANCE_CUSTOM.g<0.;
 	float animation_time=walk_time<0.?TIME:walk_time;
 	float gait_freq=down?0.:max(abs(INSTANCE_CUSTOM.g),.01);
 	float speed_visual=clamp((gait_freq-.72)/.72,0.,1.);
 	float move_amount=down?0.:smoothstep(.05,.35,gait_freq);
-	if(!down && VERTEX.y>1.5 && (fabric<.5 || fabric>5.5)){
+	if(!low_detail && !down && VERTEX.y>1.5 && (fabric<.5 || fabric>5.5)){
 		float period=3.1+2.2*variation;
 		float elapsed=mod(animation_time+identity*period+style*.47,period);
 		float close=smoothstep(.0,.065,elapsed)*(1.-smoothstep(.083,.207,elapsed));
 		VERTEX+=CUSTOM0.xyz*close;
 	}
 	// Distance travelled per stride already includes the instance scale.
-	float phase=fract(down ? -1.-INSTANCE_CUSTOM.g : animation_time*INSTANCE_CUSTOM.g+INSTANCE_CUSTOM.r)*32.;
-	float gait_phase=phase*0.19634954085;
+	float phase=fract(down ? -1.-INSTANCE_CUSTOM.g : animation_time*INSTANCE_CUSTOM.g+INSTANCE_CUSTOM.r)*float(walk_frames);
+	float gait_phase=phase*(6.28318530718/float(walk_frames));
 	float posture=variation-.5;
-	if(!down && VERTEX.y>1.52){
+	if(!low_detail && !down && VERTEX.y>1.52){
 		float glance=(.06+.06*variation)*sin(animation_time*(.62+.18*variation)+identity*29.)*smoothstep(1.52,1.60,VERTEX.y);
 		float nod=.006*sin(animation_time*(.92+.16*personality)+identity*13.)*smoothstep(1.56,1.72,VERTEX.y);
 		mat2 yaw=mat2(vec2(cos(glance),sin(glance)),vec2(-sin(glance),cos(glance)));
@@ -113,16 +117,16 @@ void vertex(){
 		VERTEX.y+=nod;
 	}
 	// Subtle breathing keeps idle/walking bodies from looking frozen.
-	if(!down && fabric!=3.0){
+	if(!low_detail && !down && fabric!=3.0){
 		float breath=.0016*sin(animation_time*(1.35+.22*variation)+identity*11.)*smoothstep(1.0,1.35,VERTEX.y)*(1.-smoothstep(1.55,1.72,VERTEX.y));
 		VERTEX.z+=breath*step(.04,abs(VERTEX.z));
 	}
 	float blend=mod(UV2.y,256.0)/255.0;
-	int row=int(UV2.x/256.0)*32;
+	int row=int(UV2.x/256.0)*walk_frames;
 	int f=row+int(phase);
-	int g=row+(int(phase)+1)%32;
+	int g=row+(int(phase)+1)%walk_frames;
 	ivec2 bones=ivec2(int(UV2.x)/16%16,int(UV2.x)%16);
-	if(fabric==3.0){
+	if(!low_detail && fabric==3.0){
 		// Punk crops have a swept raised crest; bohemian hair has longer loose ends.
 		if(wardrobe==1.){
 			float crest=smoothstep(1.62,1.76,VERTEX.y)*(1.-smoothstep(.029,.091,abs(VERTEX.x)));
@@ -139,7 +143,7 @@ void vertex(){
 	}
 	mat4 m;
 	if(filtered_skin){
-		float y=(style*33.+phase+.5)/660.;
+		float y=(style*float(walk_frames+1)+phase+.5)/float(textureSize(stride,0).y);
 		m=filtered_pose(bones.x,y);
 		if(blend<1.) m=m*blend+filtered_pose(bones.y,y)*(1.-blend);
 		// Restore a little volume lost to linear skinning around flexed joints.
@@ -155,7 +159,7 @@ void vertex(){
 	VERTEX.x+=posture*.018*sin(gait_phase)*smoothstep(.15,1.3,VERTEX.y);
 	NORMAL=normalize(mat3(m)*NORMAL)*vec3(-1,1,-1);
 	// Procedural secondary motion: deterministic per NPC, visual-only.
-	if(!down){
+	if(!low_detail && !down){
 		float upper=smoothstep(.72,1.52,VERTEX.y);
 		float lower=smoothstep(.10,.95,VERTEX.y)*(1.-smoothstep(1.05,1.45,VERTEX.y));
 		float head=smoothstep(1.52,1.72,VERTEX.y);
@@ -261,7 +265,7 @@ void fragment(){
 	if(tex.a < (fabric>4.5?.24:(fabric==3.0?.32:.43))) discard;
 
 	vec3 p=surface_pos;
-	float detail=1.0-smoothstep(5.0,13.0,length(VERTEX));
+	float detail=low_detail?0.:1.0-smoothstep(5.0,13.0,length(VERTEX));
 	vec3 tint=tex.rgb;
 	if(use_pbr_maps){
 		tint = texture(atlas,UV,mip_bias).rgb;
@@ -394,7 +398,7 @@ void fragment(){
 		rough=clamp(.52+.10*strand-micro_noise*.02,.38,.72);
 		spec=.26;
 		rim=.10;
-		if(style==2.0 || style==12.0 || style==18.0) tint*=vec3(1.85,1.24,.95);
+		if(mod(style,20.)==2.0 || mod(style,20.)==12.0 || mod(style,20.)==18.0) tint*=vec3(1.85,1.24,.95);
 	}
 	if(wardrobe>0.5 && fabric==1.){
 		float luma=dot(tint,vec3(.28,.58,.14));

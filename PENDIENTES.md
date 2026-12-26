@@ -1,3 +1,121 @@
+# DLC3 ? 40 perfiles, animaci?n y rendimiento (sobre `51d27fc`, 26/12/2026)
+
+Estado local, sin publicar ni hacer push. Esta secci?n reemplaza los pendientes
+anteriores; se conserva el historial debajo para no repetir trabajo resuelto.
+
+## Integrado y validado
+
+- Se reutiliz? el conversor GLB ? `.res` existente. Solo se ampli? su rango de
+  perfil a 0..39 y el packer admite una deformaci?n opcional de geometr?a.
+- Ampliaci?n por etapas: primero 20 perfiles refinados con galer?a y benchmark,
+  luego **40 perfiles diferenciados**, tres LOD y **900 peatones**. Son veinte
+  bases CC0 MakeHuman y veinte variantes geom?tricas/de apariencia; no cuarenta
+  prendas base distintas. Mejoras de cara, manos, cabello, silueta, ropa y normales
+  se aplican al cat?logo completo. Se mantienen atlas/PBR compartidos.
+- LOD con Meshoptimizer existente, protegiendo rostro/manos/UV cerca. Se corrigi?
+  el artefacto de costuras de la variante permisiva inicial usando LockBorder.
+  Tri?ngulos de todo el cat?logo ?nico: **868.386 / 207.962 / 39.116**. Recursos
+  de malla+paleta: 24.623.374 bytes; no son tri?ngulos por cuadro ni VRAM total.
+- Marcha: **64 muestras IK** por perfil, energ?a diferenciada, m?s separaci?n de
+  hombros/manos y apoyo ajustado al calzado. Se reutilizan las funciones IK puras
+  de humans.py, sin volver a descargar/generar los originales. Textura 45?2560;
+  stride con 65 filas por perfil y cierre del bucle verificado. Las pruebas de
+  40?64 poses dan apoyo del calzado entre **?0,023 mm y +4,881 mm** tras LOD/pesos.
+- CUSTOM0 conserva parpadeo y acompa?a la nueva forma de la cara. La galer?a
+  sincroniza el cierre para verificar p?rpados y pesta?as.
+- Los nuevos perfiles conservan la distribuci?n base m?dulo 20 y la concordancia
+  de edad adulta, presentaci?n, ropa, pelo corto, visibilidad abdominal, abdomen
+  plano, abdominales, piercing y tatuaje. No hay 900 AnimationPlayers.
+- Solo DLC3 activa 40 perfiles/64 muestras/120 MultiMesh. Los otros modos conservan
+  20/32/60 y los archivos originales de assets/peatones. Se comprobaron los otros
+  DLC y el men?; los cambios compartidos mantienen los valores previos por defecto.
+- Alto Windows de DLC3: MSAA 2x, atlas solar 2048/rango 104, SSAO medio a media
+  resoluci?n, LOD 8/28/82. Ultra: MSAA 4x, atlas 4096/rango 136, LOD 12/36/96,
+  conservando SSIL/SSR/volum?trica. Se eliminan las seis vistas de sombra por
+  luminaria puntual diurna; las sombras solares siguen activas. La configuraci?n
+  global SSAO se restaura al salir de DLC3. Web conserva su perfil independiente.
+- Material lejano omite microdetalle y movimiento secundario; mantiene skinning
+  y apariencia. Los FX reservan buffers fuera de los pools activos y precalientan
+  en el frustum real (el origen anterior pod?a estar oculto). Alto conserva 62
+  gotas pero limita la niebla transl?cida a 8 part?culas por nube; Ultra conserva 10.
+
+## Capturas y pruebas
+
+- **150 capturas** Vulkan de los 40 perfiles en galer?a: rostro, perfil, manos,
+  cabello, ropa, blink, tres LOD, cuatro fases de marcha y distancias 16/38 m.
+  Se revisaron las caras de los diez grupos y muestras de las otras vistas.
+  Ejemplos persistidos: `tests/evidence/dlc3_40/`; galer?a completa ignorada por
+  Git en `.godot/dlc3-expansion/final40-review/`.
+- `tests/run_headless_checks.py`: humanoid_conversion, dlc3_catalog, dlc3,
+  graphics, dlc y menu_smoke: **OK**, sin errores GDScript. El runner falla
+  tambi?n ante errores del motor aunque un test antiguo devuelva c?digo cero.
+- Tests comprueban los 40 perfiles representados, 900 NPC, 120 lotes, LOD,
+  UV2/huesos/materiales, blink, paleta/stride, atributos y apoyo de pies. DLC3
+  comprueba adem?s las reacciones/ca?das/FX y los presupuestos Alto/Ultra.
+- **Windows y Web compilados localmente** en `.godot/dlc3-expansion/windows/`
+  y `web/`. EXE Windows arranca headless y termina por `--quit-after 60` (c?digo 0).
+  La l?gica DLC3 se comprob? contra el PCK exportado con Godot console: **OK**.
+- **Web runtime OK**: Chromium headless/SwiftShader llega men? ? DLC3 ? ciudad_lista,
+  sin excepciones JS ni errores GDScript. Persiste la advertencia conocida del
+  motor Web sobre occlusion culling deshabilitado, registrada expl?citamente.
+- Todas las pruebas fueron sin sonido. GPU/capturas se ejecutan en un escritorio
+  privado de Windows nunca activado, sin SwitchDesktop, inyecci?n de entrada ni
+  cambios de foco en el escritorio del usuario. El servidor web es solo loopback.
+- Se mantiene scripts/stamp_version.py para generar versi?n, fecha y autor del
+  mismo commit en ambos paquetes. Los archivos ajenos de audio, im?genes y UIDs
+  preexistentes se conservan fuera de los commits de esta tarea.
+
+## Benchmark real final ? RX 6600 / 1080p nativo
+
+Godot 4.7.2, Vulkan Forward+, 1920?1080, escala 1.0, VSync off, 900 NPC, seed 1020,
+600 cuadros medidos/vista, 300 warmup/vista, modo live con f?sica a 60 Hz y cadencia
+real STEP=0.115. FX calentados durante warmup. CSV y condiciones se guardan en
+`tests/evidence/dlc3_40/`. VRAM medida: **742,52 MiB Alto / 948,45 MiB Ultra**.
+
+| Perfil | Vista | FPS promedio | 1% low | P99 ms | GPU ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Alto | inicio | 149.75 | 125.04 | 7.547 | 6.372 |
+| Alto | cruce | 153.25 | 116.86 | 7.342 | 6.213 |
+| Alto | lateral | 196.15 | 159.98 | 6.019 | 4.717 |
+| Alto | disparo | 132.59 | 117.92 | 8.360 | 7.228 |
+| Ultra | inicio | 101.71 | 77.61 | 12.279 | 9.408 |
+| Ultra | cruce | 94.79 | 80.77 | 11.448 | 10.220 |
+| Ultra | lateral | 97.37 | 90.61 | 10.941 | 9.960 |
+| Ultra | disparo | 84.36 | 77.97 | 12.600 | 11.522 |
+
+**Resultado:** Ultra supera el objetivo de 60 FPS incluso en 1% low en estas vistas.
+Alto supera 120 FPS de promedio y mejora significativamente el punto de partida,
+pero 1% low en cruce/disparo queda en **116,86 / 117,92 FPS**: el objetivo de 120
+estrictamente estables sigue pendiente. No redondear esto como cumplimiento.
+
+Se corrigi? el benchmark previo: ahora mide todo el intervalo entre cuadros,
+no solo espera de render, y aplica la semilla antes de crear la multitud.
+Sin `--live` conserva el stress determinista de un tick por cuadro. Los CSV
+baseline/intermedios tienen 240 samples/90 warmup y ese modo; no son un A/B
+estricto de los live finales. Los FPS hist?ricos superiores no son comparables.
+Se descartan ejecuciones con errores de inicializaci?n; el benchmark ahora
+aborta si falta la acci?n DLC3 o no hay 900 peatones.
+
+## Pendientes concretos
+
+1. Ganar el margen restante de 1% low en Alto, especialmente cruce y disparo,
+   con sesiones m?s largas y registros por cuadro. No sacrificar cantidad de
+   peatones/perfiles ni confundir P99 con la media del peor 1%.
+2. Pulir tarjetas de pelo rizado y bordes de algunas prendas en primer?simo plano;
+   hay ejemplos sin ocultar en hair_cards.png. No se generaron hebras nuevas ni
+   cuarenta conjuntos de ropa distintos. El LOD lejano sigue perdiendo rasgos al
+   ampliarlo; las capturas de distancia muestran el tama?o real de uso.
+3. Ampliar comparaciones de ca?das/ropa en c?mara cercana y recorridos largos.
+   Las reacciones funcionales est?n probadas; la galer?a corporal cubre marcha.
+4. No se hizo comparaci?n contra ventana visible ni control del escritorio.
+   Los benchmarks son v?lidos para las condiciones documentadas, no una garant?a
+   de todas las c?maras/hardware o de cualquier carga externa del sistema.
+5. No publicar ni hacer push a main: el workflow contin?a desplegando en ese caso.
+
+Regeneraci?n y comandos: `shooter/people/README.md`.
+
+---
+
 # DLC3 — Estado actual sobre `58bb40b` (26/12/2026, local, sin publicar)
 
 Esta sección reemplaza los estados y próximos pasos del traspaso anterior que figura debajo. Se reutilizaron los intermedios MakeHuman de `C:/tmp`; no se descargaron ni regeneraron los veinte perfiles.

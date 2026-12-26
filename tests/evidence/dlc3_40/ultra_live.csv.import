@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dekrkospwubvs"
+
+[deps]
+
+files=["res://tests/evidence/dlc3_40/ultra_live.avg.translation", "res://tests/evidence/dlc3_40/ultra_live.p1.translation", "res://tests/evidence/dlc3_40/ultra_live.avg.translation", "res://tests/evidence/dlc3_40/ultra_live.p95.translation", "res://tests/evidence/dlc3_40/ultra_live.p99.translation", "res://tests/evidence/dlc3_40/ultra_live.draw.translation", "res://tests/evidence/dlc3_40/ultra_live.primitives.translation", "res://tests/evidence/dlc3_40/ultra_live.gpu.translation", "res://tests/evidence/dlc3_40/ultra_live.cpu.translation", "res://tests/evidence/dlc3_40/ultra_live.cpu.translation", "res://tests/evidence/dlc3_40/ultra_live.static.translation", "res://tests/evidence/dlc3_40/ultra_live.vram.translation", "res://tests/evidence/dlc3_40/ultra_live.objects.translation"]
+
+source_file="res://tests/evidence/dlc3_40/ultra_live.csv"
+dest_files=["res://tests/evidence/dlc3_40/ultra_live.avg.translation", "res://tests/evidence/dlc3_40/ultra_live.p1.translation", "res://tests/evidence/dlc3_40/ultra_live.avg.translation", "res://tests/evidence/dlc3_40/ultra_live.p95.translation", "res://tests/evidence/dlc3_40/ultra_live.p99.translation", "res://tests/evidence/dlc3_40/ultra_live.draw.translation", "res://tests/evidence/dlc3_40/ultra_live.primitives.translation", "res://tests/evidence/dlc3_40/ultra_live.gpu.translation", "res://tests/evidence/dlc3_40/ultra_live.cpu.translation", "res://tests/evidence/dlc3_40/ultra_live.cpu.translation", "res://tests/evidence/dlc3_40/ultra_live.static.translation", "res://tests/evidence/dlc3_40/ultra_live.vram.translation", "res://tests/evidence/dlc3_40/ultra_live.objects.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

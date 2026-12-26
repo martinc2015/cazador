@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ysy4cd1dtl6g"
+
+[deps]
+
+files=["res://tests/evidence/dlc3_40/frames_cruce.frame.translation", "res://tests/evidence/dlc3_40/frames_cruce.gpu.translation", "res://tests/evidence/dlc3_40/frames_cruce.cpu.translation"]
+
+source_file="res://tests/evidence/dlc3_40/frames_cruce.csv"
+dest_files=["res://tests/evidence/dlc3_40/frames_cruce.frame.translation", "res://tests/evidence/dlc3_40/frames_cruce.gpu.translation", "res://tests/evidence/dlc3_40/frames_cruce.cpu.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

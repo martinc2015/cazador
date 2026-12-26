@@ -24,12 +24,11 @@ func run() -> void:
 	var action := city.get_node("Accion")
 	var crowd := city.get_node("Peatones")
 	var player := city.get_node("Explorador")
-	check(crowd.walkers.size() == 900 and crowd.batches.size() == 60,"900 peatones, 20 perfiles, 3 LOD")
+	check(crowd.walkers.size() == 900 and crowd.batches.size() == 120,"900 peatones, 40 perfiles, 3 LOD")
 	check(crowd.dlc3_models,"Piloto MakeHuman habilitado en DLC3")
 	for level in 3:
-		check(crowd.batches[level*20].mesh.resource_path.begins_with("res://shooter/people/"),"Piloto cargado en los tres LOD")
-		for style in range(1,20):
-			check(crowd.batches[level*20+style].mesh.resource_path == crowd.mesh_asset(style,level),"Otros 19 perfiles conservados")
+		for style in 40:
+			check(crowd.batches[level*40+style].mesh.resource_path.begins_with("res://shooter/people/"),"Catálogo DLC3 cargado en los tres LOD")
 	crowd.dlc3_models = false
 	check(crowd.active_mesh_asset(0,0) == crowd.mesh_asset(0,0),"Fallback al modelo original fuera de DLC3")
 	crowd.dlc3_models = true
@@ -111,6 +110,11 @@ func run() -> void:
 	for i in 12:
 		action._burst(Vector3.ZERO)
 	check(action.effects.size() == 9 and action.effects.back().amount == 62 and action.blaster.detail == 3,"Alto: ráfagas y carcasa detalladas con tope")
+	check(action.mists.back().amount == 8,"Alto: transparencia acotada sin reducir gotas")
+	action.graphics.level = 3
+	action._update_quality()
+	action._burst(Vector3.ZERO)
+	check(action.mists.back().amount == 10 and action.effects.back().amount == 62,"Ultra conserva FX completos")
 	action.graphics.level = 0
 	action._update_quality()
 	action._burst(Vector3.ZERO)

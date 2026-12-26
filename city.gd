@@ -3,6 +3,7 @@ extends Node3D
 const Graphics := preload("res://graphics.gd")
 var graphics := Graphics.new()
 var game_mode := "original"
+var crowd_route_seed := -1 # Explicit reproducible seed for offline tests.
 var tomboy_mode := false
 var mobile_quality: Graphics.Mobile
 var desktop_quality: Graphics.Desktop
@@ -102,6 +103,7 @@ func _ready() -> void:
 		var people = load("res://crowd.gd").new()
 		people.name = "Peatones"
 		people.dlc3_models = game_mode == "dlc3"
+		people.route_seed = crowd_route_seed
 		people.navigation = pedestrian_paths
 		people.sight_range = Arcade.RANGE + 1.0 if game_mode == "dlc3" else (Detection.DLC_DISTANCE + 1.0 if tomboy_mode or game_mode == "dlc2" else people.SIGHT_RANGE)
 		add_child(people)

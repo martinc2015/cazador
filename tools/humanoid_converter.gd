@@ -8,7 +8,7 @@ func failure(message: String) -> Dictionary:
 	return {"ok": false, "error": message}
 
 func convert(path: String, style: int, fabric: int, output: String) -> Dictionary:
-	if style < 0 or style >= 20 or fabric < -1 or fabric > 6:
+	if style < 0 or style >= 40 or fabric < -1 or fabric > 6:
 		return failure("Style/fabric outside shader ABI")
 	var state := GLTFState.new()
 	state.handle_binary_image = GLTFState.HANDLE_BINARY_DISCARD_TEXTURES

@@ -1,28 +1,26 @@
-﻿# DLC3 Shooter ? etapa gráfica (parcial, sin publicar)
+﻿# DLC3 Shooter ? personajes 3D (pipeline iniciado, sin publicar)
 
-Base: `dd75383` (solo DLC3). No se publicó nada.
+Base: `6bc3ecf` (solo DLC3). No se publicó nada.
 
 ## Avances de esta sesión (nuevos)
 
-- **Pipeline de assets (sin Blender/MakeHuman):** Python+Pillow+numpy disponible. No hay Blender/MakeHuman instalados. Se generaron assets por script reproducible.
-- **Nuevos recursos gráficos (personajes, PBR):** generados `assets/peatones/atlas_normal.webp`, `assets/peatones/atlas_roughness.webp`, `assets/peatones/atlas_pbr.webp` (derivados procedurales desde atlas, no upscale). Integrados en `people.gdshader` + `crowd.gd` + `graphics.gd` (normal/roughness/albedo PBR activo en High/Ultra cuando existen).
-- **Nuevos recursos gráficos (ciudad/materiales):** generados `shooter/wall_normal.png` y `shooter/wall_roughness.png` (base procedural). Integración visual completa en materiales de ciudad pendiente.
-- **Benchmark/rendimiento:** se conservan mediciones y optimizaciones previas (Alto cumple 120 FPS estable; Ultra mejorado pero parcial en 60 estable en cruce/disparo).
+- **Blender portable descargado (oficial, CLI):** `blender-4.2.23-windows-x64.zip` desde `download.blender.org` en temp local (`C:\Users\castr\AppData\Local\Temp\opencode\...`). Uso por CLI (`--background --python`), sin GUI.
+- **MakeHuman:** no instalado (paquete complejo GUI). Alternativa: pipeline procedural libre en Blender Python + assets CC0.
+- **Pipeline automatizado iniciado:** `tools/generate_humanoid.py` genera GLB humanoide base por CLI (probado, exporta GLB). `tools/README.md` documenta uso y limitaciones.
+- **Sin regresión:** `tests/dlc3.gd` OK.
 
-## No completado (bloqueo/pendiente real)
+## No completado (pendiente real)
 
-- Modelos 3D fuente (rostros/manos/cabello/proporciones) rehechos: no (sin MakeHuman/Blender/fuentes).
-- PBR completo por material (piel/ropa/cabello separados, albedo/normal/roughness dedicados): parcial (mapas globales generados).
-- Variedad de rostros/cuerpos/peinados/vestimentas en assets: no.
-- Nuevas animaciones locomoción/cuerpo: no.
-- Físicas híbridas cercanos: no.
-- Ciudad profundamente rehecha (fachadas/calles/veredas/vegetación/mobiliario): no.
-- Capturas comparativas antes/después: pendientes.
+- Geometría real final (rostros/manos/cabello/cuerpos) integrada al juego: no.
+- 40 perfiles visualmente diferenciados integrados: no.
+- Variedad vestimentas/peinados/complexiones/rasgos en assets integrados: no.
+- Materiales PBR específicos piel/cabello/ropa aplicados a modelos nuevos: no.
+- Nuevas animaciones caminata/carrera/cuerpo: no.
+- 3 LOD por modelo integrados: no.
+- Integración con formato actual (UV2 bone indices, CUSTOM0, walk/stride textures, MultiMesh): pendiente (bloqueo técnico principal).
+- Capturas comparativas y benchmark de impacto: no.
 
-## Verificación
-
-- `tests/dlc3.gd`: OK.
-- `tests/graphics.gd`: OK.
-- Windows/Web compilados localmente.
+## Rendimiento/meta
+- 900 peatones y objetivo 120 FPS Alto: conservar (sin cambio de runtime en esta sesión).
 
 No publicar sin autorización.

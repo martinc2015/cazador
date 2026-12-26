@@ -181,6 +181,7 @@ func apply(city, quality: int) -> void:
 	crowd.shared_material.set_shader_parameter("mip_bias", settings[Field.MIP_BIAS])
 	var fine := not web and level >= 2 and OS.has_feature("windows")
 	crowd.shared_material.set_shader_parameter("fine_detail", fine)
-	crowd.shared_material.set_shader_parameter("relief", load("res://assets/peatones/relieve.webp") if fine else null)
+	var relief_path := "res://assets/peatones/relieve_hd.webp" if ResourceLoader.exists("res://assets/peatones/relieve_hd.webp") else "res://assets/peatones/relieve.webp"
+	crowd.shared_material.set_shader_parameter("relief", load(relief_path) if fine else null)
 	if city.game_mode == "dlc3":
 		city.district.configure(city, level, advanced)

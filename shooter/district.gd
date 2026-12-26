@@ -169,6 +169,11 @@ func tower(cell: Vector2i,p: Vector3,w: float,d: float,h: float,sx: float,sz: fl
 	var stone := Color("#bfaf93")
 	var metal := Color("#737675")
 	var paint: Color = [Color("#206266"),Color("#723b31"),Color("#304452"),Color("#243e37")][typ]
+	# Rooftop equipment (visual only).
+	var roof := Transform3D(Basis.IDENTITY,p)
+	box(cell,roof,Vector3(w*.12,h+1.2,0),Vector3(w*.28,.9,d*.22),Color("#7f8688"))
+	box(cell,roof,Vector3(-w*.18,h+1.0,d*.08),Vector3(w*.16,.5,d*.14),Color("#6f777a"))
+	box(cell,roof,Vector3(0,h+.45,0),Vector3(w*.92,.12,d*.92),stone.darkened(.15))
 	for face in 2:
 		var normal := Vector3(0,0,sz) if face == 0 else Vector3(sx,0,0)
 		var length := w if face == 0 else d

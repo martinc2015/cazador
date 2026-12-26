@@ -9,8 +9,10 @@ void vertex(){
 	depth=smoothstep(1.85,5.6,VERTEX.y);
 }
 void fragment(){
-	ALBEDO=COLOR.rgb*mix(.69,1.38,depth);
-	ROUGHNESS=.84;
-	SPECULAR=.16;
-	EMISSION=COLOR.rgb*depth*.19;
+	float tip=smoothstep(.0,1.,UV.y);
+	ALBEDO=COLOR.rgb*mix(.66,1.42,depth)*(1.+.08*tip);
+	ROUGHNESS=.82;
+	SPECULAR=.18;
+	BACKLIGHT=vec3(.18,.24,.12)*(.6+.4*depth);
+	EMISSION=COLOR.rgb*depth*.22;
 }

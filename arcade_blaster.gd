@@ -96,7 +96,7 @@ func set_detail(value: int) -> void:
 
 func fire() -> Vector3:
 	sequence += 1
-	speed += 24.
+	speed += 28.
 	tilt = sin(sequence*2.4)
 	bloom.set_shader_parameter("angle",sequence*1.74)
 	bloom.set_shader_parameter("energy",1.)
@@ -107,7 +107,7 @@ func fire() -> Vector3:
 			smoke.restart()
 			smoke.emitting = true
 		var slot := sequence%brass.size()
-		life[slot] = .45
+		life[slot] = .52
 		brass[slot].show()
 	return flare.global_position
 
@@ -126,17 +126,17 @@ func _process(dt: float) -> void:
 	var weight := minf(1.,player.velocity.length()*.22)
 	var aspect := get_viewport().get_visible_rect().size.aspect()
 	var offset := minf(.193,.196*aspect)
-	model.position = Vector3(offset+weight*.009*sin(step*.5)+drift.x*.09,-.259+weight*.007*cos(step)-drift.y*.09,.068*recoil-.45)
-	model.rotation = Vector3(.054+.173*recoil,.138+tilt*recoil*.033,-.052+.07*tilt*recoil+.21*drift.x)
+	model.position = Vector3(offset+weight*.009*sin(step*.5)+drift.x*.09,-.259+weight*.007*cos(step)-drift.y*.09,.078*recoil-.45)
+	model.rotation = Vector3(.058+.188*recoil,.138+tilt*recoil*.04,-.052+.085*tilt*recoil+.21*drift.x)
 	if flare.visible:
-		var energy := float(bloom.get_shader_parameter("energy"))-dt*21.
+		var energy := float(bloom.get_shader_parameter("energy"))-dt*19.
 		bloom.set_shader_parameter("energy",maxf(.0,energy))
 		flare.visible = energy>0.
 	for i in life.size():
 		if life[i]<=0.:
 			continue
 		life[i] -= dt
-		var t := .45-life[i]
-		brass[i].position = model.position+Vector3(.075+t*(1.35+i*.12),.026+1.41*t-5.4*t*t,-.13+t*.51)
-		brass[i].rotation = Vector3(t*21.,t*16.,i+t*32.)
+		var t := .52-life[i]
+		brass[i].position = model.position+Vector3(.075+t*(1.45+i*.12),.026+1.55*t-5.8*t*t,-.13+t*.55)
+		brass[i].rotation = Vector3(t*24.,t*18.,i+t*36.)
 		brass[i].visible = life[i]>0.

@@ -8,6 +8,7 @@ void vertex(){
 void fragment(){
 	vec2 p=UV-.5;
 	float vapor=texture(grain,UV*.61+vec2(.0,TIME*.32)).a;
-	ALBEDO=COLOR.rgb;
-	ALPHA=COLOR.a*(1.-smoothstep(.05,.48,length(p)))*smoothstep(.18,.61,vapor);
+	float soft=1.-smoothstep(.04,.49,length(p));
+	ALBEDO=COLOR.rgb*mix(.92,1.08,vapor);
+	ALPHA=COLOR.a*soft*smoothstep(.16,.62,vapor);
 }

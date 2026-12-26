@@ -50,21 +50,21 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	add_child(sound)
 	red_mat.vertex_color_use_as_albedo = true
 	red_mat.albedo_color = Color("#ffffff")
-	red_mat.roughness = 0.31
-	red_mat.metallic = 0.0
+	red_mat.roughness = 0.24
+	red_mat.metallic = 0.02
 	red_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	red_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	drop_mesh.radius = 0.026
-	drop_mesh.height = 0.16
+	drop_mesh.radius = 0.018
+	drop_mesh.height = 0.22
 	drop_mesh.radial_segments = 8
 	drop_mesh.rings = 2
 	mist_shader.shader = preload("res://shooter/smoke.gdshader")
 	mist_shader.set_shader_parameter("grain",load("res://shooter/mineral.res"))
-	spark_mesh.size = Vector3(.012,.047,.012)
+	spark_mesh.size = Vector3(.010,.055,.010)
 	var spark := StandardMaterial3D.new()
 	spark.emission_enabled = true
-	spark.emission = Color("#ffbe64")
-	spark.emission_energy_multiplier = 2.1
+	spark.emission = Color("#ffc26a")
+	spark.emission_energy_multiplier = 2.6
 	spark_mesh.material = spark
 	_build_splatter()
 	muzzle_light = OmniLight3D.new()
@@ -219,17 +219,17 @@ func _impact(pos: Vector3, normal: Vector3) -> void:
 		puff.emitting = false
 		puff.one_shot = true
 		puff.explosiveness = .98
-		puff.lifetime = .29
+		puff.lifetime = .31
 		puff.mesh = spark_mesh
 		puff.particle_flag_align_y = true
-		puff.initial_velocity_min = 1.35
-		puff.initial_velocity_max = 3.2
-		puff.spread = 67.
+		puff.initial_velocity_min = 1.5
+		puff.initial_velocity_max = 3.6
+		puff.spread = 70.
 		puff.gravity = Vector3.DOWN*9.8
 		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		crowd.add_child(puff)
 	impacts.append(puff)
-	puff.amount = 4+detail*3
+	puff.amount = 5+detail*3
 	puff.global_position = pos+normal*.02
 	puff.direction = normal
 	puff.restart()
@@ -239,7 +239,7 @@ func _spawn_muzzle_light(point: Vector3) -> void:
 	if detail < 2 or not is_instance_valid(muzzle_light):
 		return
 	muzzle_light.global_position = point + (player.camera.global_position-point).normalized()*.023
-	muzzle_light.light_energy = .82
+	muzzle_light.light_energy = .95
 	muzzle_light_t = LIGHT_TIME
 	muzzle_light.visible = true
 
@@ -253,18 +253,18 @@ func _burst(point: Vector3, down := false) -> void:
 		p.emitting = false
 		p.one_shot = true
 		p.explosiveness = 0.98
-		p.randomness = 0.3
-		p.spread = 78.0
-		p.gravity = Vector3(0,-9.5,0)
-		p.damping_min = 1.2
-		p.damping_max = 3.2
+		p.randomness = 0.34
+		p.spread = 74.0
+		p.gravity = Vector3(0,-9.8,0)
+		p.damping_min = 1.4
+		p.damping_max = 3.4
 		p.angle_min = -180.0
 		p.angle_max = 180.0
-		p.scale_amount_min = 0.38
-		p.scale_amount_max = 1.35
+		p.scale_amount_min = 0.34
+		p.scale_amount_max = 1.25
 		p.particle_flag_align_y = true
 		p.color_ramp = Gradient.new()
-		p.color_ramp.colors = PackedColorArray([Color("#a1121d"),Color("#5a0a12")])
+		p.color_ramp.colors = PackedColorArray([Color("#b01824"),Color("#5a0a12")])
 		p.mesh = drop_mesh
 		p.material_override = red_mat
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -273,13 +273,13 @@ func _burst(point: Vector3, down := false) -> void:
 	p.emitting = false
 	p.amount = DROP_COUNTS[detail]
 	p.global_position = point
-	p.lifetime = 0.92 if down else 0.64
-	p.initial_velocity_min = 0.6 if down else 1.3
-	p.initial_velocity_max = 2.8 if down else 4.2
-	p.scale_amount_min = 0.3 if down else 0.38
-	p.scale_amount_max = 1.1 if down else 1.35
-	p.spread = 84.0 if down else 72.0
-	p.direction = Vector3.UP + (point-player.camera.global_position).normalized() * 0.22 if down else (point-player.camera.global_position).normalized() + Vector3.UP * 0.6
+	p.lifetime = 0.96 if down else 0.68
+	p.initial_velocity_min = 0.7 if down else 1.45
+	p.initial_velocity_max = 3.0 if down else 4.6
+	p.scale_amount_min = 0.24 if down else 0.30
+	p.scale_amount_max = 1.0 if down else 1.18
+	p.spread = 82.0 if down else 68.0
+	p.direction = Vector3.UP + (point-player.camera.global_position).normalized() * 0.22 if down else (point-player.camera.global_position).normalized() + Vector3.UP * 0.65
 	p.restart()
 	p.emitting = true
 	_spawn_mist(point,down)
@@ -391,7 +391,7 @@ func _draw_hud() -> void:
 		var pos := origin+Vector2(88+7*i,36)
 		overlay.draw_rect(Rect2(pos,Vector2(4,13)),Color("#ffbd68"))
 		overlay.draw_line(pos+Vector2(2,0),pos+Vector2(2,-3),Color("#ffbd68"),2.)
-	overlay.draw_string(font,origin+Vector2(117,51),"∞",HORIZONTAL_ALIGNMENT_LEFT,-1,30,Color.WHITE)
+	overlay.draw_string(font,origin+Vector2(117,51),"KO",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color.WHITE)
 	if player.touch_mode:
 		overlay.draw_string(font,origin+Vector2(157,48),"AUTO",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#ffbd68"))
 	var energy := flash/PULSE

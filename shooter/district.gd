@@ -34,20 +34,31 @@ func setup(city) -> void:
 	var env: Environment = city.environment
 	env.sky.sky_material = sky
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_white = 5.
-	env.tonemap_exposure = .89
-	env.ambient_light_sky_contribution = .72
-	env.ambient_light_color = Color("#c3d4ee")
-	env.adjustment_contrast = 1.081
-	env.adjustment_saturation = 1.01
-	env.fog_density = .0019
-	env.fog_light_color = Color("#99b0c7")
-	env.fog_aerial_perspective = .29
-	env.fog_sky_affect = .055
-	city.sun.rotation_degrees = Vector3(-37,-164,0)
-	city.sun.light_color = Color("#ffdfb5")
-	city.sun.light_energy = 2.09
-	city.sun.light_angular_distance = .0
+	env.tonemap_white = 5.2
+	env.tonemap_exposure = .90
+	env.ambient_light_sky_contribution = .74
+	env.ambient_light_color = Color("#c9d8ee")
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.01
+	env.adjustment_contrast = 1.09
+	env.adjustment_saturation = 1.04
+	env.fog_enabled = true
+	env.fog_density = .0017
+	env.fog_light_color = Color("#9fb4c8")
+	env.fog_aerial_perspective = .31
+	env.fog_sky_affect = .06
+	env.glow_enabled = true
+	env.set_glow_level(1, true)
+	env.set_glow_level(2, true)
+	env.set_glow_level(3, false)
+	env.glow_strength = .82
+	env.glow_bloom = .018
+	env.glow_intensity = .18
+	env.glow_hdr_threshold = 1.35
+	city.sun.rotation_degrees = Vector3(-35,-162,0)
+	city.sun.light_color = Color("#ffe2ba")
+	city.sun.light_energy = 2.18
+	city.sun.light_angular_distance = .45
 	for row in [
 		["road","#525255",0,Vector2.ONE,.79], ["walk","#b9b1a4",1,Vector2(1.63,1.63),.78],
 		["curb","#b0a899",1,Vector2.ONE,.74], ["steel","#586b73",1,Vector2(.55,.78),.48],
@@ -76,35 +87,51 @@ func configure(city,level: int,advanced: bool) -> void:
 	var vp := get_viewport()
 	var ultra := advanced and level == 3
 	vp.use_debanding = advanced and level >= 1
-	vp.texture_mipmap_bias = -.14 if level >= 2 else 0.
+	vp.texture_mipmap_bias = -.16 if level >= 2 else (-.06 if level == 1 else 0.)
 	vp.use_occlusion_culling = advanced
-	env.ambient_light_energy = .49 if level > 0 else .59
-	env.ssao_radius = .64
-	env.ssao_intensity = 2.15
-	env.ssao_light_affect = .27
+	env.ambient_light_energy = .47 if level > 0 else .59
+	env.ssao_enabled = advanced and level >= 1
+	env.ssao_radius = .72
+	env.ssao_intensity = 2.35
+	env.ssao_light_affect = .30
+	env.ssao_detail = .85
 	env.ssil_enabled = ultra
-	env.ssil_intensity = .48
+	env.ssil_intensity = .56
+	env.ssil_sharpness = .72
 	env.ssr_enabled = ultra
-	env.ssr_max_steps = 64
+	env.ssr_max_steps = 72
+	env.ssr_fade_in = .08
+	env.ssr_fade_out = 1.8
 	env.volumetric_fog_enabled = ultra
-	env.volumetric_fog_density = .0021
-	env.volumetric_fog_length = 84.
-	env.volumetric_fog_albedo = Color("#dbd2c5")
-	env.volumetric_fog_sky_affect = .16
-	env.fog_density = .0011 if ultra else .0019
-	env.glow_intensity = .33 if level >= 2 else .15
-	env.glow_hdr_threshold = 1.41
-	city.sun.shadow_bias = .021
-	city.sun.shadow_normal_bias = .9
-	city.sun.shadow_blur = 1.26 if level >= 2 else .61
-	city.sun.directional_shadow_split_1 = .078
-	city.sun.directional_shadow_split_2 = .208
-	city.sun.directional_shadow_split_3 = .49
+	env.volumetric_fog_density = .0020
+	env.volumetric_fog_length = 92.
+	env.volumetric_fog_albedo = Color("#ddd3c5")
+	env.volumetric_fog_sky_affect = .18
+	env.volumetric_fog_anisotropy = .35
+	env.fog_density = .0010 if ultra else (.0017 if level >= 1 else .0019)
+	env.fog_aerial_perspective = .33 if level >= 2 else .29
+	env.glow_enabled = advanced and level >= 1
+	env.glow_intensity = .36 if level >= 2 else (.20 if level == 1 else .12)
+	env.glow_strength = .84
+	env.glow_bloom = .03 if ultra else (.018 if level >= 2 else .0)
+	env.glow_hdr_threshold = 1.28 if ultra else 1.38
+	env.adjustment_brightness = 1.015 if level >= 2 else 1.0
+	env.adjustment_contrast = 1.095 if level >= 2 else 1.07
+	env.adjustment_saturation = 1.05 if level >= 2 else 1.02
+	city.sun.shadow_bias = .018
+	city.sun.shadow_normal_bias = .85
+	city.sun.shadow_blur = 1.45 if level >= 2 else .68
+	city.sun.light_energy = 2.22 if level >= 2 else 2.10
+	city.sun.directional_shadow_split_1 = .072
+	city.sun.directional_shadow_split_2 = .196
+	city.sun.directional_shadow_split_3 = .48
+	city.sun.directional_shadow_blend_splits = true
 	# Sunlit streets only need a local wash directly below a fixture. Keep
 	# contact shadows at the curb without rendering six views of the crowd.
 	for lamp in city.lamps:
-		lamp.omni_range = 5.1
-		lamp.light_energy = .53
+		lamp.omni_range = 5.4 if level >= 2 else 5.1
+		lamp.light_energy = .60 if level >= 2 else .53
+		lamp.light_indirect_energy = .8
 		lamp.shadow_enabled = ultra
 	city.get_node("Peatones").configure_shooter(blocks,level)
 
@@ -149,6 +176,7 @@ func tower(cell: Vector2i,p: Vector3,w: float,d: float,h: float,sx: float,sz: fl
 		# Limestone plinth, fascia and recessed fluted pilasters.
 		box(cell,tf,Vector3(0,.3,.03),Vector3(length,.28,.15),dark)
 		box(cell,tf,Vector3(0,3.61,.055),Vector3(length,.64,.14),paint)
+		box(cell,tf,Vector3(0,1.72,.03),Vector3(length,.06,.09),stone.darkened(.12))
 		for signum in [-1,1]:
 			var x: float = (length*.5-.47)*signum
 			box(cell,tf,Vector3(x,1.93,.084),Vector3(.58,3.66,.19),stone)
@@ -156,6 +184,11 @@ func tower(cell: Vector2i,p: Vector3,w: float,d: float,h: float,sx: float,sz: fl
 				box(cell,tf,Vector3(x+(k-1.5)*.107,1.91,.19),Vector3(.043,3.21,.038),metal)
 		if face == 1:
 			box(cell,tf,Vector3(0,3.61,.68),Vector3(length*.52,.65,.12),dark)
+			# Awnings and storefront depth near street level.
+			box(cell,tf,Vector3(0,2.48,.86),Vector3(length*.82,.09,1.18),paint.darkened(.08))
+			box(cell,tf,Vector3(0,2.12,.24),Vector3(length*.84,.04,.42),stone)
+			for side in [-1,1]:
+				box(cell,tf,Vector3(side*length*.38,1.2,.34),Vector3(.10,2.1,.16),dark)
 			if p.length()<70:
 				var title: String = ["BOTÁNICA","PANADERÍA","BARRIO SUR","CAFÉ CENTRAL"][typ]
 				get_parent().place_sign(title,tf*Vector3(0,3.6,.755),tf.basis.get_euler().y,48,.009,"gold")
@@ -168,6 +201,7 @@ func tower(cell: Vector2i,p: Vector3,w: float,d: float,h: float,sx: float,sz: fl
 			var bal := tf.translated_local(Vector3(off,y,0))
 			box(cell,bal,Vector3(0,0,.34),Vector3(span,.185,1.35),stone)
 			box(cell,bal,Vector3(0,.56,.91),Vector3(span,.83,.067),paint)
+			box(cell,bal,Vector3(0,-.12,.18),Vector3(span*.98,.06,.34),dark)
 			for side in [-1,1]:
 				box(cell,bal,Vector3(side*(span*.5-.04),.57,.37),Vector3(.082,.85,1.17),dark)
 			for rail in 3:
@@ -178,6 +212,9 @@ func tower(cell: Vector2i,p: Vector3,w: float,d: float,h: float,sx: float,sz: fl
 				if not shrubs.has(cell):
 					shrubs[cell] = []
 				shrubs[cell].append([bal*Transform3D(Basis.from_scale(Vector3(.40,.24,.34)),Vector3(-span*.32,.32,1.01)),Color.WHITE])
+			# Small AC / utility box for facade depth.
+			if f % 4 == 2:
+				box(cell,bal,Vector3(span*.28,-.42,.18),Vector3(.52,.34,.42),Color("#8e9498"))
 		# Suspended shop flag, beyond head height.
 		if face == 0 and p.length()<63. and typ%2==0:
 			continue
@@ -224,6 +261,22 @@ func finish(city) -> void:
 	var leaves := ShaderMaterial.new()
 	leaves.shader = preload("res://shooter/leaves.gdshader")
 	var shrub := preload("res://shooter/grove.gd").new().build_shrub()
+	# Street furniture: simple benches and bins near building corners (visual only).
+	var street_cell := Vector2i(999,999)
+	if not accents.has(street_cell):
+		accents[street_cell] = []
+	var bench_mat := Color("#6b6258").srgb_to_linear()
+	var bin_mat := Color("#59656b").srgb_to_linear()
+	for i in range(mini(blocks.size(), 120)):
+		var rect: Rect2 = blocks[i]
+		if i % 3 != 0:
+			continue
+		var p := Vector3(rect.position.x + rect.size.x * .5, 0, rect.end.y + 1.2)
+		var b := Transform3D(Basis.IDENTITY,p)
+		accents[street_cell].append([b*Transform3D(Basis.from_scale(Vector3(1.1,.08,.42)),Vector3(0,.44,0)),bench_mat])
+		accents[street_cell].append([b*Transform3D(Basis.from_scale(Vector3(.08,.42,.38)),Vector3(-.48,.22,0)),bench_mat])
+		accents[street_cell].append([b*Transform3D(Basis.from_scale(Vector3(.08,.42,.38)),Vector3(.48,.22,0)),bench_mat])
+		accents[street_cell].append([b*Transform3D(Basis.from_scale(Vector3(.28,.52,.28)),Vector3(.95,.26,.12)),bin_mat])
 	for list in shrubs.values():
 		batch(list,shrub,leaves,false,false)
 	shrubs.clear()

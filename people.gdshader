@@ -254,6 +254,8 @@ void fragment(){
 	float detail=1.0-smoothstep(5.0,13.0,length(VERTEX));
 	vec3 tint=tex.rgb;
 	vec3 micro=vec3(0.);
+	float grain=fract(52.982*fract(dot(floor(FRAGCOORD.xy)+floor(UV*4096.),vec2(.06711,.00584))));
+	float micro_noise=(grain-.5)*detail;
 	if(fine_detail){
 		// Cotangent frame from the animated surface; no extra tangent stream on Web.
 		vec3 dx=dFdx(VERTEX), dy=dFdy(VERTEX);
@@ -298,18 +300,22 @@ void fragment(){
 	EMISSION=vec3(0.);
 	float rough=.78;
 	float spec=.29;
-	if(fabric>3.5 && fabric<4.5){rough=shooter?.145:.22;spec=.56;}
+	float rim=.0;
+	float rim_tint=.35;
+	if(fabric>3.5 && fabric<4.5){rough=shooter?.145:.22;spec=.56;rim=.08;rim_tint=.25;}
 	if(fabric<.5){
 		float edge=1.-max(0.,dot(NORMAL,VIEW));
 		float soft=edge*edge*detail;
 		float shadow_wrap=clamp(.5+.35*dot(NORMAL,vec3(.12,.9,.28)),0.,1.);
-		rough=clamp(.58-.13*micro.b-.04*soft,.40,.72);
+		rough=clamp(.58-.13*micro.b-.04*soft+micro_noise*.03,.40,.72);
 		spec=mix(.18,.30,soft);
 		tint*=mix(vec3(.90,.78,.72),vec3(.96,.86,.82),shadow_wrap);
 		if(adornment>=64.) tint*=mix(vec3(.90,.83,.79),vec3(1.04,1.03,1.01),variation);
 		// Subtle warm bounce to avoid plastic skin.
 		tint+=tint*vec3(.14,.06,.04)*soft;
 		tint+=vec3(.015,.006,.004)*shadow_wrap*detail;
+		rim=.12;
+		rim_tint=.45;
 		if(shooter){
 			float face=smoothstep(1.51,1.57,p.y)*smoothstep(.065,.117,p.z);
 			vec2 orbit=(vec2(abs(p.x),p.y)-vec2(.032,1.647))/vec2(.032,.019);
@@ -322,6 +328,7 @@ void fragment(){
 			rough=clamp(.67-.095*micro.b-.09*face+.1*socket,.52,.82);
 			spec=.21;
 			EMISSION+=tint*vec3(.084,.043,.032)*soft;
+			rim=.18;
 		}
 		if(fine_detail){
 			// Attenuate pore detail once the pixel footprint exceeds a millimetre.
@@ -336,9 +343,11 @@ void fragment(){
 		}
 		float weave=sin((p.y+p.x*.3)*2400.0)*cos((p.x+p.z)*1850.0);
 		float fold=sin((p.x*14.+p.y*21.)+style)*.5+.5;
-		tint*=1.0+(.075+.03*fold)*weave*(1.0-smoothstep(.0006,.003,fwidth(p.y)));
-		rough=clamp(.86-.08*fold,.72,.92);
-		spec=.18;
+		float thread=1.0+(.075+.03*fold)*weave*(1.0-smoothstep(.0006,.003,fwidth(p.y)));
+		tint*=thread;
+		rough=clamp(.84-.10*fold+micro_noise*.04,.68,.94);
+		spec=mix(.16,.24,1.-fold);
+		rim=.06;
 	} else if(fabric==2.){
 		float upper=smoothstep(.018,.042,p.y);
 		float leather=step(2.,mod(style,4.));
@@ -348,6 +357,8 @@ void fragment(){
 		tint*=1.-.13*smoothstep(.099,.15,p.y);
 		tint*=1.-smoothstep(.087,.123,p.y)*leather*.55;
 		if(leather>.5 && tex.r>.6 && tex.b>.52) tint*=vec3(.21,.15,.11);
+		tint*=1.+micro_noise*.05;
+		rim=mix(.03,.08,upper);
 	} else if(fabric>2.5 && fabric<3.5){
 		// Break up the uniform gloss along the direction of the locks.
 		float strand=sin((UV.x*1.7+UV.y*.31)*17820.)*sin(UV.y*1640.);
@@ -362,8 +373,9 @@ void fragment(){
 		}
 		tint*=mix(1.14,.70,roots)*(1.+(shooter?.24:.14)*strand*detail);
 		tint+=vec3(.06,.045,.034)*sheen*detail;
-		rough=.54+.10*strand;
-		spec=.24;
+		rough=clamp(.52+.10*strand-micro_noise*.02,.38,.72);
+		spec=.26;
+		rim=.10;
 		if(style==2.0 || style==12.0 || style==18.0) tint*=vec3(1.85,1.24,.95);
 	}
 	if(wardrobe>0.5 && fabric==1.){
@@ -489,4 +501,6 @@ void fragment(){
 	ALBEDO=tint;
 	ROUGHNESS=rough;
 	SPECULAR=spec;
+	RIM=rim;
+	RIM_TINT=rim_tint;
 }

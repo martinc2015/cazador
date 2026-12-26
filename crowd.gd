@@ -526,8 +526,8 @@ func setup(target: Node3D, count: int = PEDESTRIAN_COUNT) -> void:
 		route.merge({"type":type,"lod":2,"age":appearance.age,"serial":i,"space_offset":Vector2.ZERO,"space_bend":Vector2.ZERO,"space_ready":false,"contacts":[],
 			"adult":appearance.adult,"presentation":appearance.presentation,"abdomen_expuesto":appearance.abdomen_expuesto,
 			"pelo_corto":type in SHORT_HAIR_STYLES,
-			"tall":rng.randf_range(0.92,1.07) * (0.98 if appearance.presentation == "mujer" else 1.03),
-			"wide":rng.randf_range(0.94,1.09)},true)
+			"tall":rng.randf_range(0.91,1.08) * (0.985 if appearance.presentation == "mujer" else 1.03),
+			"wide":rng.randf_range(0.93,1.10) * (0.985 if appearance.presentation == "mujer" else 1.015)},true)
 		route.merge(marks,true)
 		var phase := rng.randf()
 		var wardrobe_roll := rng.randf()
@@ -742,7 +742,9 @@ func _physics_process(delta: float) -> void:
 		if defeated.has(npc.serial):
 			continue
 		# Alternate adjacent walkers to spread neighbor-query cost; movement stays per tick.
-		var period := 4 if shooter and npc.lod==2 else 2
+		var period := 2
+		if shooter:
+			period = 4 if npc.lod >= 2 else 3
 		if not npc.space_ready or int(npc.serial)%period == route_tick%period:
 			npc.space_bend = _separation(npc)
 			npc.space_ready = true

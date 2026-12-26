@@ -183,5 +183,7 @@ func apply(city, quality: int) -> void:
 	crowd.shared_material.set_shader_parameter("fine_detail", fine)
 	var relief_path := "res://assets/peatones/relieve_hd.webp" if ResourceLoader.exists("res://assets/peatones/relieve_hd.webp") else "res://assets/peatones/relieve.webp"
 	crowd.shared_material.set_shader_parameter("relief", load(relief_path) if fine else null)
+	var has_pbr := ResourceLoader.exists("res://assets/peatones/atlas_normal.webp") and ResourceLoader.exists("res://assets/peatones/atlas_roughness.webp")
+	crowd.shared_material.set_shader_parameter("use_pbr_maps", has_pbr and level >= 2)
 	if city.game_mode == "dlc3":
 		city.district.configure(city, level, advanced)

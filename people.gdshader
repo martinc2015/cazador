@@ -10,6 +10,9 @@ varying flat float coverage;
 uniform sampler2D relief : filter_linear_mipmap, repeat_disable;
 uniform float mip_bias = 0.0;
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D atlas_normal : filter_linear_mipmap, repeat_disable;
+uniform sampler2D atlas_roughness : filter_linear_mipmap, repeat_disable;
+uniform bool use_pbr_maps = false;
 uniform highp sampler2D walk : filter_nearest, repeat_disable;
 uniform highp sampler2D stride : filter_linear, repeat_disable;
 varying vec3 surface_pos;
@@ -260,6 +263,9 @@ void fragment(){
 	vec3 p=surface_pos;
 	float detail=1.0-smoothstep(5.0,13.0,length(VERTEX));
 	vec3 tint=tex.rgb;
+	if(use_pbr_maps){
+		tint = texture(atlas,UV,mip_bias).rgb;
+	}
 	vec3 micro=vec3(0.);
 	float grain=fract(52.982*fract(dot(floor(FRAGCOORD.xy)+floor(UV*4096.),vec2(.06711,.00584))));
 	float micro_noise=(grain-.5)*detail;
@@ -272,6 +278,11 @@ void fragment(){
 		vec3 bitangent=u*du.y+v*dv.y;
 		float scale=inversesqrt(max(max(dot(tangent,tangent),dot(bitangent,bitangent)),1e-16));
 		micro=(texture(relief,UV,mip_bias).rgb-vec3(.502))*2.*detail;
+		vec3 nmap = vec3(0.0,0.0,1.0);
+		if(use_pbr_maps){
+			nmap = texture(atlas_normal,UV,mip_bias).rgb*2.0-1.0;
+			micro = mix(micro, nmap, 0.55);
+		}
 		if(fabric<=2.){
 			float gain=fabric==0.?.27:(fabric==1.?.86:.72);
 			NORMAL=normalize(NORMAL+(tangent*micro.r-bitangent*micro.g)*scale*gain);
@@ -504,6 +515,11 @@ void fragment(){
 		float grazing=1.-clamp(dot(NORMAL,VIEW),0.,1.);
 		tint+=vec3(.021,.022,.024)*grazing*grazing;
 		rough=clamp(rough+.065*cos(f)*stress,.55,.95);
+	}
+	float rough_map = 1.0;
+	if(use_pbr_maps){
+		rough_map = texture(atlas_roughness,UV,mip_bias).r;
+		rough = clamp(rough * mix(0.85, 1.15, rough_map), 0.18, 0.98);
 	}
 	ALBEDO=tint;
 	ROUGHNESS=rough;

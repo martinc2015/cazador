@@ -29,4 +29,9 @@ Estas instrucciones se aplican a todo el repositorio.
 
 - Conservá el mecanismo de versionado del proyecto y los datos de fecha y autor del commit en ambas versiones.
 - Validá las mejoras en Windows y en el navegador antes de publicar ambas versiones sincronizadas.
+- Trabajá siempre sobre `main`.
+- Guardá los avances funcionales mediante commit y push a `main`.
+- No crees ramas alternativas ni ramas de respaldo.
+- No subas cambios que no funcionen; ejecutá las pruebas correspondientes antes del push.
+- No pierdas cambios existentes. Preservá los cambios ajenos a la tarea al integrar, guardar o limpiar Git.
 - Nunca uses `git push --force`, `--force-with-lease` ni otras formas de push forzado.

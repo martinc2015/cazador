@@ -1,3 +1,26 @@
+# Git — Integración de la versión 1.063 en main
+
+Los avances funcionales, incluido `9f51a7d`, se integraron en main mediante
+fast-forward, conservando el historial. AGENTS.md establece permanentemente
+trabajar sobre main, guardar avances funcionales mediante commit y push a main,
+no crear ramas alternativas ni de respaldo, no subir cambios que no funcionen,
+preservar cambios existentes y nunca utilizar force push.
+
+Se conserva la aprobación de las 13 pruebas. Por instrucción del usuario, esta
+etapa se limita a ordenar Git y respaldar la integración: no se ejecutan nuevas
+pruebas ni auditorías adicionales y no se espera el fin de la publicación.
+El push a main está autorizado y deja correr el workflow automático. La rama
+backup/dlc3-v1.062-final-review se elimina una vez aceptado el push de integración.
+Los cambios ajenos preexistentes se preservan fuera de este commit.
+
+Las instrucciones anteriores sobre trabajar o respaldar en una rama alternativa
+quedan como historial y están reemplazadas por las reglas actuales de AGENTS.md.
+No se implementan funcionalidades ni optimizaciones nuevas.
+
+---
+
+## Historial anterior a la integración en main
+
 # DLC3 — Corrección exclusiva de hitboxes 32/64 (desde `85de795`)
 
 **Bloqueo de la revisión anterior resuelto: 13/13 comprobaciones pasan.** La

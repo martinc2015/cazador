@@ -1,43 +1,41 @@
 ﻿# DLC3 Shooter ? continuación local (sin publicar)
 
-Se retomó `a91e7da` con un único agente, conservando los avances. No se publicó nada.
+Continuación desde `bbeba78` (base previa `a91e7da`), con un único agente. No se publicó nada.
 
-## Cambios aplicados en esta continuación
+## Cambios aplicados en esta etapa
 
-- **Personajes/shader (`people.gdshader`)**: mejor respuesta de piel (shadow wrap, rim, relieve/ruido micro), tela con más variación de rugosidad y grano, cuero/cabello con mejor brillo y back/rim. Mantiene compatibilidad (fallback sin relieve fino cuando no aplica).
-- **Iluminación/escenario DLC3 (`shooter/district.gd`, `shooter/sky.gdshader`, `shooter/leaves.gdshader`, `shooter/paving` sin cambios de lógica de colisión)**: ambiente más rico (tono/exposición/niebla/glow), cielo con haze/sol más definido, hojas con backlight, fachadas con más profundidad (marcos, toldo, cajas de utilidad, zócalos) y mobiliario urbano visual simple (bancos/basureros) sin registrar obstáculos en gameplay.
-- **Perfil Ultra (DLC3)**: `configure()` completa Ultra con SSIL+SSR+niebla volumétrica, mejor glow/ajuste de color y sombras direccionales más definidas; Alto mantiene SSAO y mejora sombras/niebla sin activar SSIL/SSR volumétrico. Perfiles Bajo/Medio/Alto/Ultra siguen aplicándose por `graphics.gd` + configuración DLC3.
-- **Metralladora/efectos (`arcade_blaster.gd`, `shooter/flare.gdshader`, `shooter/smoke.gdshader`, `shooter/receiver`/prop sin cambio geométrico riesgoso)**: retroceso/temblor más marcado, fogonazo más intenso, humo más suave/visible, eyección de casquillos más legible.
-- **Sangre/impactos (`arcade_action.gd`)**: gotas más finas y alargadas (mesh más delgado/largo), ráfagas y niebla ajustadas, chispas de impacto un poco más visibles. Se mantienen límites de pools/cantidad por calidad y manchas acotadas.
-- **Microtirones/CPU (cambio conservador)**: separación visual de peatones en shooter se recalcula cada 2/3/4 ticks según LOD (antes 2/4), reduciendo trabajo de CPU en multitudes lejanas/medias sin cambiar rutas ni población.
-- **Corrección**: HUD de bajas sin carácter corrupto (`KO`).
+- **Personajes (geometría/proporciones/variedad en render):** además del shader anterior, se agregó variación procedural de cuerpo por instancia (ancho de hombros/cadera, extremidades y leve escala vertical) en `people.gdshader`. Mantiene los 20 perfiles, 900 peatones, atributos y rutas.
+- **Materiales/personajes:** mejoras de piel/tela/cuero/cabello y rim/microdetalle en `people.gdshader` (sin regenerar texturas fuente MakeHuman).
+- **Escenario/iluminación DLC3:** mejoras en `shooter/district.gd`, `shooter/sky.gdshader`, `shooter/leaves.gdshader` (cielo/haze, backlight de hojas, fachadas más profundas, mobiliario urbano visual simple). Sin cambios en obstáculos/jugabilidad.
+- **Diferencia Alto vs Ultra:** Ultra más nítido y con mayor alcance/calidad (Windows: sombras/atlas/rango/LOD/mip más altos; DLC3 Ultra mantiene SSIL+SSR+niebla volumétrica+glow/ajuste). Alto queda por debajo (sin SSIL/SSR/volumétrica de Ultra) pero con SSAO y sombras mejoradas.
+- **CPU/microtirones:** separación visual de peatones en shooter desactivada para LOD lejano y reducida a cada 3 ticks para LOD cercano/medio (`crowd.gd`). Reduce trabajo en escenas densas sin cambiar población ni mecánicas.
+- **Arma/efectos/sangre:** fogonazo, humo, casquillos, retroceso y gotas/impactos mejorados (`arcade_blaster.gd`, `arcade_action.gd`, shaders de shooter). Límites de pools/cantidad conservados.
+
+## Ragdoll (evaluación)
+
+- No se implementó ragdoll esquelético completo. La arquitectura actual usa multimesh + skinning por shader (900 NPCs) y una simulación procedural de caída (`_step_fall`/`_fall_pose`/pliegues en shader). Un ragdoll físico por personaje requeriría esqueletos/cuerpos físicos por NPC y rompería rendimiento/memoria. Se mantuvo la solución procedural y se mejoró su integración visual.
 
 ## Verificación realizada
 
 - `tests/dlc3.gd` (headless, audio Dummy): **OK**.
-- `tests/graphics.gd` (headless, audio Dummy): **OK** (perfiles 0-3, clasificación PC/móvil).
-- `tests/reactions.gd` (headless, audio Dummy): **OK** (200 caídas consolidadas, auditoría de zonas/lados).
+- `tests/graphics.gd` (headless, audio Dummy): **OK** (perfiles 0-3).
+- `tests/reactions.gd` (headless, audio Dummy): **OK** (200 caídas consolidadas).
 - Compilación local:
   - Windows: `.godot/shoot/release/JugarCazando.exe`
   - Web: `.godot/shoot/preview/index.html` (requiere servidor HTTP)
 
-No se ejecutó benchmark gráfico FPS en esta sesión (el banco `tests/bench_shooter.gd` abre ventana/toma corrida de medición dedicada); no invento FPS.
+## Benchmarks FPS
 
-## Estado de objetivos
-
-- Mejora gráfica visible en personajes, iluminación, sombras, escenario y efectos: **aplicada** (pendiente validación visual humana en sesión interactiva).
-- Metralladora/animaciones/sangre/efectos: **mejorados**.
-- Perfil Ultra: **completado/verificado en código y prueba de perfiles**; falta medición de costo FPS dedicada.
-- Optimización CPU/GPU/memoria y 120 FPS estables en Alto con mejores 1% lows: **parcial/no confirmado**. Hubo un ajuste conservador de CPU (separación por LOD), pero falta benchmark comparativo en RX 6600/1080p Alto para confirmar 120 FPS y 1% lows.
-- Errores gráficos/microtirones: **mitigación parcial** (no se observó regresión en pruebas headless; falta corrida larga/perfilado real).
+- No ejecutados en esta sesión. Motivo: `tests/bench_shooter.gd` abre ventana 1920x1080 (borderless) y no pude garantizar ejecución sin interferir con el escritorio; AGENTS indica no abrir ventanas ni controlar/interferir escritorio. **No invento FPS.** Referencia previa: 116–143 FPS promedio, 1% lows 68–82 (RX 6600, 1080p Alto).
 
 ## Pendientes reales
 
-- Medir FPS/1% lows en RX 6600, 1920x1080, Alto (y comparar con 116–143 FPS / 1% lows 68–82 previos) con el banco reproducible.
-- Validar visualmente en Windows la mejora de materiales/personajes/escenario y ausencia de artefactos.
-- Validar Web en servidor HTTP (carga/render DLC3) y smoke táctil; no hay prueba en teléfono físico.
-- Revisar si quedan microtirones en cruce/disparo en sesión real y perfilar si persisten (CPU/GPU frame pacing).
-- Ultra sigue siendo el perfil más costoso: medir su costo real tras estos cambios.
-- No reemplazo de topología MakeHuman ni ragdoll esquelético completo (fuera de este cambio).
+- Medir FPS promedio, 1% lows y frame time en RX 6600, 1920x1080, Alto y Ultra (banco reproducible, sin interferir escritorio).
+- Confirmar si Alto llega a 120 FPS estables y mejorar cruce/1% lows.
+- Validación visual humana en Windows (geometría percibida, texturas/materiales, animaciones, ciudad, sombras) y smoke Web por HTTP; falta teléfono físico.
+- Si hay microtirones en multitudes, perfilar frame pacing real (CPU/GPU) y ajustar hotspots concretos.
+- Ultra sigue siendo más costoso por diseño; medir costo real y ajustar solo lo que no degrade calidad.
+- Texturas fuente (atlas/relieve/abdomen) no regeneradas; geometría base MakeHuman no reemplazada.
+- Ragdoll completo no implementado por costo/arquitectura.
 
 No publicar sin autorización.

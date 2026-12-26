@@ -65,6 +65,13 @@ void vertex(){
 		}
 	}
 	// Shape the trunk in bind pose. Keep the tracked navel and both hems fixed.
+	float body_seed=variation*2.-1.;
+	float shoulder_band=smoothstep(1.24,1.44,VERTEX.y)*(1.-smoothstep(1.46,1.62,VERTEX.y));
+	float hip_band=smoothstep(.78,.96,VERTEX.y)*(1.-smoothstep(1.02,1.18,VERTEX.y));
+	float limb_band=smoothstep(.12,.92,VERTEX.y)*(1.-smoothstep(1.05,1.45,VERTEX.y))*step(.11,abs(VERTEX.x));
+	VERTEX.x*=1.+.032*body_seed*shoulder_band-.018*body_seed*hip_band;
+	VERTEX.x*=1.+.012*limb_band*body_seed;
+	VERTEX.y*=1.+.01*body_seed*smoothstep(.2,1.7,VERTEX.y);
 	if(adornment>=64. && fabric==0. && VERTEX.y>.91 && VERTEX.y<1.24 && abs(VERTEX.x)<.22){
 		float y=VERTEX.y;
 		float flat_belly=step(32.,mod(adornment,64.));

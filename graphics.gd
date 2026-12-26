@@ -10,8 +10,8 @@ enum Field { ATLAS, SHADOW_RANGE, CASCADES, AMBIENT, LAMP_RANGE, MSAA, MIP_BIAS,
 const WINDOWS := [
 	[1024, 42, 0, 0.52, 0, Viewport.MSAA_DISABLED, 0.65, Vector3(6, 18, 48)],
 	[2048, 84, 1, 0.44, 44, Viewport.MSAA_2X, 0.0, Vector3(8, 24, 60)],
-	[4096, 128, 2, 0.42, 84, Viewport.MSAA_4X, -0.35, Vector3(13, 36, 82)],
-	[8192, 166, 2, 0.42, 96, Viewport.MSAA_8X, -0.24, Vector3(18, 45, 106)],
+	[4096, 128, 2, 0.42, 84, Viewport.MSAA_4X, -0.30, Vector3(13, 36, 82)],
+	[8192, 176, 2, 0.40, 104, Viewport.MSAA_8X, -0.45, Vector3(20, 48, 112)],
 ]
 const WEB := [
 	[0, 0, 0, 0.54, 0, Viewport.MSAA_DISABLED, 1.1, Vector3(4, 13, 39)],

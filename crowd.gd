@@ -741,10 +741,16 @@ func _physics_process(delta: float) -> void:
 	for npc in in_range:
 		if defeated.has(npc.serial):
 			continue
+		# Skip far LOD separation: overlap is not noticeable and this saves CPU spikes.
+		if npc.lod >= 2:
+			npc.space_bend = Vector2.ZERO
+			npc.space_ready = true
+			npc.space_offset = npc.space_offset.move_toward(Vector2.ZERO,delta*0.8)
+			continue
 		# Alternate adjacent walkers to spread neighbor-query cost; movement stays per tick.
 		var period := 2
 		if shooter:
-			period = 4 if npc.lod >= 2 else 3
+			period = 3
 		if not npc.space_ready or int(npc.serial)%period == route_tick%period:
 			npc.space_bend = _separation(npc)
 			npc.space_ready = true
@@ -753,11 +759,11 @@ func _physics_process(delta: float) -> void:
 	# Two neighbors avoiding a third can step towards each other. Resolve each
 	# local pair once, at a bounded speed and inside the obstacle-free corridor.
 	for npc in in_range:
-		if defeated.has(npc.serial) or npc.contacts.is_empty():
+		if defeated.has(npc.serial) or npc.lod >= 2 or npc.contacts.is_empty():
 			continue
 		var here: Vector2 = npc.route_pos + npc.space_offset
 		for other in npc.contacts:
-			if defeated.has(other.serial):
+			if defeated.has(other.serial) or other.lod >= 2:
 				continue
 			var away: Vector2 = here - (other.route_pos + other.space_offset)
 			var gap := away.length()

@@ -72,6 +72,50 @@ var defeated := {}
 # Serials with a live root simulation; entries leave the list when the body
 # settles and its rest pose is frozen, so idle corpses cost nothing per tick.
 var active_falls: Array[int] = []
+var shooter := false
+var city_blocks: Array[AABB] = []
+var blockers: Array[AABB] = []
+var check_from := Vector2.INF
+var far_material: ShaderMaterial
+var route_tick := 0
+var sun_offset := Vector3.ZERO
+var full_shadows := false
+var deferred := PackedFloat32Array()
+
+func configure_shooter(blocks: Array[Rect2], quality: int) -> void:
+	if not shooter:
+		shooter = true
+		deferred.resize(walkers.size())
+		for rect in blocks:
+			# Inset by the full animated silhouette, so a visible arm cannot
+			# disappear at a corner. All these towers have a solid ground floor.
+			var r := rect.grow(-1.15)
+			city_blocks.append(AABB(Vector3(r.position.x,-.1,r.position.y),Vector3(r.size.x,4.1,r.size.y)))
+		shared_material.set_shader_parameter("shooter",true)
+		var source: Image = shared_material.get_shader_parameter("walk").get_image()
+		source.convert(Image.FORMAT_RGBAH)
+		var strides := Image.create_empty(45,33*VARIANTS,false,Image.FORMAT_RGBAH)
+		for i in VARIANTS:
+			strides.blit_rect(source,Rect2i(0,i*32,45,32),Vector2i(0,i*33))
+			strides.blit_rect(source,Rect2i(0,i*32,45,1),Vector2i(0,i*33+32))
+		shared_material.set_shader_parameter("stride",ImageTexture.create_from_image(strides))
+		far_material = shared_material.duplicate()
+		far_material.set_shader_parameter("fine_detail",false)
+		far_material.set_shader_parameter("relief",null)
+		for i in range(VARIANTS,batches.size()):
+			get_child(i).material_override = far_material
+	far_material.set_shader_parameter("mip_bias",shared_material.get_shader_parameter("mip_bias"))
+	shared_material.set_shader_parameter("portrait",quality >= 1)
+	full_shadows = quality == 3
+	var sun: DirectionalLight3D = get_parent().sun
+	sun_offset = -sun.global_basis.z*(2.5/maxf(.1,sun.global_basis.z.y)) if sun.shadow_enabled else Vector3.ZERO
+	dirty = true
+
+func _hidden_by_tower(eye: Vector3, center: Vector3) -> bool:
+	for wall in blockers:
+		if wall.intersects_segment(eye,center) != null:
+			return true
+	return false
 
 func _current_phase(npc: Dictionary) -> float:
 	if npc.has("reaction_phase"):
@@ -611,12 +655,14 @@ func _physics_process(delta: float) -> void:
 	down_nearby.clear()
 	space_grid.clear()
 	space_tick = 1-space_tick
+	route_tick = (route_tick+1)%12
 	var space_bin_count := 0
 	dirty = true
 	var target := Vector2(player.global_position.x, player.global_position.z)
 	var working_range := lod_distances.z+SPACE_RANGE
 	var working_range_squared := working_range*working_range
 	var draw_range_squared := lod_distances.z*lod_distances.z
+	var skip_range_squared := (working_range+3.)*(working_range+3.)
 	for npc in walkers:
 		if defeated.has(npc.serial):
 			if active_falls.has(npc.serial) and npc.has("fall_sim"):
@@ -629,7 +675,27 @@ func _physics_process(delta: float) -> void:
 				npc.lod = 0 if down_distance < lod_distances.x*lod_distances.x else (1 if down_distance < lod_distances.y*lod_distances.y else 2)
 				in_range.append(npc)
 			continue
-		_advance(npc,delta)
+		if shooter and not npc.has("reaction") and not npc.has("limp_legs"):
+			# Keep time on distant routes without evaluating both curve samples
+			# at 60 Hz. Catch up before the separation grid or a camera jump.
+			var serial: int = npc.serial
+			var pos: Vector2 = npc.route_pos
+			var d2 := pos.distance_squared_to(target)
+			if serial%6 != route_tick%6 and d2 > skip_range_squared:
+				deferred[serial] += delta
+				continue
+			# Distant walkers advance along the last tangent between exact
+			# samples. Keep all 900 routes alive and resample at full frequency
+			# well before an actor can enter targeting or shadow range.
+			if d2 > 31.*31. and deferred[serial] < .05 and serial%3 != route_tick%3 and npc.has("stride_phase"):
+				deferred[serial] += delta
+				var velocity: Vector2 = npc.route_velocity
+				npc.route_pos = pos+velocity*delta
+			else:
+				_advance(npc,delta+deferred[serial])
+				deferred[serial] = 0.
+		else:
+			_advance(npc,delta)
 		if npc.has("reaction"):
 			var plan: Dictionary = npc.reaction
 			npc.reaction_t = float(npc.reaction_t)+delta
@@ -675,7 +741,8 @@ func _physics_process(delta: float) -> void:
 		if defeated.has(npc.serial):
 			continue
 		# Alternate adjacent walkers to spread neighbor-query cost; movement stays per tick.
-		if not npc.space_ready or (int(npc.serial) & 1) == space_tick:
+		var period := 4 if shooter and npc.lod==2 else 2
+		if not npc.space_ready or int(npc.serial)%period == route_tick%period:
 			npc.space_bend = _separation(npc)
 			npc.space_ready = true
 		var bend: Vector2 = npc.space_bend
@@ -683,7 +750,7 @@ func _physics_process(delta: float) -> void:
 	# Two neighbors avoiding a third can step towards each other. Resolve each
 	# local pair once, at a bounded speed and inside the obstacle-free corridor.
 	for npc in in_range:
-		if defeated.has(npc.serial):
+		if defeated.has(npc.serial) or npc.contacts.is_empty():
 			continue
 		var here: Vector2 = npc.route_pos + npc.space_offset
 		for other in npc.contacts:
@@ -764,8 +831,11 @@ func _process(delta: float) -> void:
 		return
 	walk_time += delta
 	shared_material.set_shader_parameter("walk_time", walk_time)
+	if shooter:
+		far_material.set_shader_parameter("walk_time", walk_time)
 	var camera := get_viewport().get_camera_3d()
 	var planes: Array[Plane] = []
+	var shadow_planes: Array[Plane] = []
 	if camera:
 		var view := camera.get_camera_transform()
 		var projection := camera.get_camera_projection()
@@ -774,12 +844,31 @@ func _process(delta: float) -> void:
 		previous_view = view
 		previous_projection = projection
 		planes = camera.get_frustum()
+		if shooter:
+			for plane in planes:
+				var margin := 4.95 if full_shadows else 1.73+maxf(0.,-plane.normal.dot(sun_offset))
+				shadow_planes.append(Plane(plane.normal,plane.d+margin))
+			var eye := Vector2(view.origin.x,view.origin.z)
+			if eye.distance_squared_to(check_from) > 4.:
+				check_from = eye
+				blockers.clear()
+				for wall in city_blocks:
+					if wall.get_center().distance_squared_to(view.origin) < 38.*38.:
+						blockers.append(wall)
 	dirty = false
 	visible_slots.fill(0)
 	for npc in in_range:
 		var here: Vector2 = npc.render_pos
 		# Near meshes can cast visible shadows even outside the view.
-		if npc.lod != 0 and not planes.is_empty():
+		if shooter and not planes.is_empty() and not defeated.has(npc.serial):
+			var center := Vector3(here.x, float(npc.floor_y)+1.05, here.y)
+			if npc.lod == 0:
+				# Include the full sun projection even for offscreen casters.
+				if _outside_view(center,shadow_planes,0.):
+					continue
+			elif _outside_view(center,planes) or _hidden_by_tower(previous_view.origin,center):
+				continue
+		elif npc.lod != 0 and not planes.is_empty():
 			var center := Vector3(here.x, float(npc.floor_y)+1.05, here.y)
 			if _outside_view(center, planes):
 				continue
@@ -790,10 +879,10 @@ func _process(delta: float) -> void:
 		if batches[style].visible_instance_count != visible_slots[style]:
 			batches[style].visible_instance_count = visible_slots[style]
 
-func _outside_view(center: Vector3, planes: Array[Plane]) -> bool:
+func _outside_view(center: Vector3, planes: Array[Plane], radius := 2.1) -> bool:
 	# Sphere enclosing BODY_BOUNDS, including the animated vertices.
 	for plane in planes:
-		if plane.distance_to(center) > 2.1:
+		if plane.distance_to(center) > radius:
 			return true
 	return false
 
@@ -838,7 +927,8 @@ func _push_visible(npc: Dictionary, here: Vector2, level: int) -> void:
 	if gait.g >= 0.0 and npc.has("stride_phase"):
 		# Repack the phase seed so the shader stride matches the accumulator
 		# (and therefore the wound travel speed) exactly.
-		gait.r = fposmod(float(npc.stride_phase)-walk_time*gait.g,1.0)
+		var ahead := deferred[npc.serial] if shooter else .0
+		gait.r = fposmod(float(npc.stride_phase)+(ahead-walk_time)*gait.g,1.0)
 	batches[style].set_instance_custom_data(slot,gait)
 	batches[style].set_instance_transform(slot,Transform3D(rot,origin))
 

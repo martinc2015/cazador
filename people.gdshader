@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 uniform bool fine_detail = false;
+uniform bool shooter = false;
+uniform bool portrait = false;
 uniform float walk_time = -1.;
 uniform vec2 fade_range;
 varying flat float coverage;
@@ -8,9 +10,10 @@ uniform sampler2D relief : filter_linear_mipmap, repeat_disable;
 uniform float mip_bias = 0.0;
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform highp sampler2D walk : filter_nearest, repeat_disable;
+uniform highp sampler2D stride : filter_linear, repeat_disable;
 varying vec3 surface_pos;
-varying float style;
-varying float fabric;
+varying flat float style;
+varying flat float fabric;
 uniform sampler2D abdomen_map : filter_linear_mipmap, repeat_disable;
 varying flat float adornment;
 varying flat float variation;
@@ -18,6 +21,13 @@ varying flat float wardrobe;
 mat4 pose(int bone,int frame){
 	int x=bone*3;
 	return transpose(mat4(texelFetch(walk,ivec2(x,frame),0),texelFetch(walk,ivec2(x+1,frame),0),texelFetch(walk,ivec2(x+2,frame),0),vec4(0,0,0,1)));
+}
+// Each 33rd row repeats frame zero of the same rig. Let the texture unit
+// interpolate both poses, including across the seam between gait cycles.
+mat4 filtered_pose(int bone, float y){
+	vec2 p=vec2((float(bone)*3.+.5)/45.,y);
+	vec2 dx=vec2(1./45.,0.);
+	return transpose(mat4(textureLod(stride,p,0.),textureLod(stride,p+dx,0.),textureLod(stride,p+2.*dx,0.),vec4(0,0,0,1)));
 }
 void vertex(){
 	// One coverage value for the whole walker, including eyes, hair and clothing.
@@ -29,8 +39,30 @@ void vertex(){
 	adornment=round(INSTANCE_CUSTOM.a*128.0);
 	float palette_seed=fract(INSTANCE_CUSTOM.b*4.);
 	wardrobe=floor(min(INSTANCE_CUSTOM.b,.999)*4.);
-	variation=fract(INSTANCE_CUSTOM.r*5.7+palette_seed*.71+style*.37);
+	float identity=shooter?palette_seed:INSTANCE_CUSTOM.r;
+	variation=fract(identity*5.7+palette_seed*.71+style*.37);
 	float personality=variation*2.-1.;
+	if(shooter){
+		// Shape head, neck, accessories and scalp as one volume in bind space.
+		float head_mask=smoothstep(1.49,1.6,VERTEX.y);
+		float jaw=head_mask*(1.-smoothstep(1.55,1.65,VERTEX.y));
+		VERTEX.x*=1.+.045*personality*head_mask+.073*jaw*(variation-.35);
+		VERTEX.y+=.008*head_mask*personality;
+		VERTEX.z+=head_mask*.005*personality;
+		float shoulders=smoothstep(1.17,1.4,VERTEX.y)*(1.-smoothstep(1.44,1.56,VERTEX.y));
+		VERTEX.x*=1.+.039*shoulders*personality;
+		if(fabric==3.){
+			float crown=smoothstep(1.53,1.72,VERTEX.y);
+			vec3 radial=normalize(VERTEX-vec3(0.,1.614,.022));
+			NORMAL=normalize(mix(NORMAL,radial,clamp(.34*crown,0.,.35)));
+			VERTEX+=radial*(.003+.003*variation)*crown;
+		}
+		if(fabric==1.){
+			float tension=smoothstep(.0,.14,abs(VERTEX.x));
+			float fold=.0016*sin(VERTEX.y*96.+VERTEX.x*31.+style)*tension;
+			VERTEX+=NORMAL*(.0019+fold);
+		}
+	}
 	// Shape the trunk in bind pose. Keep the tracked navel and both hems fixed.
 	if(adornment>=64. && fabric==0. && VERTEX.y>.91 && VERTEX.y<1.24 && abs(VERTEX.x)<.22){
 		float y=VERTEX.y;
@@ -53,7 +85,7 @@ void vertex(){
 	float move_amount=down?0.:smoothstep(.05,.35,gait_freq);
 	if(!down && VERTEX.y>1.5 && (fabric<.5 || fabric>5.5)){
 		float period=3.1+2.2*variation;
-		float elapsed=mod(animation_time+INSTANCE_CUSTOM.r*period+style*.47,period);
+		float elapsed=mod(animation_time+identity*period+style*.47,period);
 		float close=smoothstep(.0,.065,elapsed)*(1.-smoothstep(.083,.207,elapsed));
 		VERTEX+=CUSTOM0.xyz*close;
 	}
@@ -62,8 +94,8 @@ void vertex(){
 	float gait_phase=phase*0.19634954085;
 	float posture=variation-.5;
 	if(!down && VERTEX.y>1.52){
-		float glance=(.06+.06*variation)*sin(animation_time*(.62+.18*variation)+INSTANCE_CUSTOM.r*29.)*smoothstep(1.52,1.60,VERTEX.y);
-		float nod=.006*sin(animation_time*(.92+.16*personality)+INSTANCE_CUSTOM.r*13.)*smoothstep(1.56,1.72,VERTEX.y);
+		float glance=(.06+.06*variation)*sin(animation_time*(.62+.18*variation)+identity*29.)*smoothstep(1.52,1.60,VERTEX.y);
+		float nod=.006*sin(animation_time*(.92+.16*personality)+identity*13.)*smoothstep(1.56,1.72,VERTEX.y);
 		mat2 yaw=mat2(vec2(cos(glance),sin(glance)),vec2(-sin(glance),cos(glance)));
 		VERTEX.xz=yaw*(VERTEX.xz-vec2(0,.04))+vec2(0,.04);
 		NORMAL.xz=yaw*NORMAL.xz;
@@ -71,7 +103,7 @@ void vertex(){
 	}
 	// Subtle breathing keeps idle/walking bodies from looking frozen.
 	if(!down && fabric!=3.0){
-		float breath=.0016*sin(animation_time*(1.35+.22*variation)+INSTANCE_CUSTOM.r*11.)*smoothstep(1.0,1.35,VERTEX.y)*(1.-smoothstep(1.55,1.72,VERTEX.y));
+		float breath=.0016*sin(animation_time*(1.35+.22*variation)+identity*11.)*smoothstep(1.0,1.35,VERTEX.y)*(1.-smoothstep(1.55,1.72,VERTEX.y));
 		VERTEX.z+=breath*step(.04,abs(VERTEX.z));
 	}
 	float blend=mod(UV2.y,256.0)/255.0;
@@ -94,9 +126,19 @@ void vertex(){
 		VERTEX.x+=ends*(.010+sway);
 		VERTEX.z-=ends*(.008+.006*abs(sin(gait_phase*2.))*move_amount);
 	}
-	mat4 m=pose(bones.x,f)*blend+pose(bones.y,f)*(1.0-blend);
-	mat4 n=pose(bones.x,g)*blend+pose(bones.y,g)*(1.0-blend);
-	m=m*(1.0-fract(phase))+n*fract(phase);
+	mat4 m;
+	if(shooter){
+		float y=(style*33.+phase+.5)/660.;
+		m=filtered_pose(bones.x,y);
+		if(blend<1.) m=m*blend+filtered_pose(bones.y,y)*(1.-blend);
+		// Restore a little volume lost to linear skinning around flexed joints.
+		float joint=4.*blend*(1.-blend);
+		VERTEX+=NORMAL*(.0032*joint*(1.-smoothstep(1.42,1.52,VERTEX.y)));
+	}else{
+		m=pose(bones.x,f)*blend+pose(bones.y,f)*(1.0-blend);
+		mat4 n=pose(bones.x,g)*blend+pose(bones.y,g)*(1.0-blend);
+		m=m*(1.0-fract(phase))+n*fract(phase);
+	}
 	VERTEX=(m*vec4(VERTEX,1)).xyz*vec3(-1,1,-1);
 	VERTEX.z+=posture*.062*max(0.,VERTEX.y-.92);
 	VERTEX.x+=posture*.018*sin(gait_phase)*smoothstep(.15,1.3,VERTEX.y);
@@ -118,6 +160,12 @@ void vertex(){
 		// Small speed-responsive arm energy (visual only; bones already carry the swing).
 		float limb=smoothstep(.72,.92,VERTEX.y)*(1.-smoothstep(1.42,1.60,VERTEX.y))*step(.14,abs(VERTEX.x));
 		VERTEX.x+=sign(VERTEX.x)*(.0015+.0025*speed_visual)*sin(gait_phase*2.+.4)*limb*move_amount;
+		if(shooter){
+			float reach=limb*smoothstep(.14,.27,abs(VERTEX.x));
+			VERTEX.z+=.017*reach*sign(VERTEX.x)*cos(gait_phase+.36);
+			VERTEX.x+=.006*head*sin(gait_phase-.36);
+			VERTEX.y+=.009*reach*sin(2.*gait_phase-.19);
+		}
 	}
 	if(down){
 		// Packed hit code: whole 2.0 steps above the frozen phase (crowd.gd).
@@ -146,7 +194,7 @@ void vertex(){
 			float zone_arms=1.-smoothstep(0.,.1,abs(hit_zone-3.));
 			float zone_feet=1.-smoothstep(0.,.1,abs(hit_zone-4.));
 			float settle_f=1.-up;
-			float transient=bend*1.6+settle_f;
+			float transient=bend*(shooter?1.06:1.6)+settle_f;
 			float snap_head=zone_head*(.09+.02*hit_variant)*transient;
 			float headw=smoothstep(1.40,1.58,VERTEX.y);
 			float snap_dir=mod(hit_variant,2.)<.5?-1.:1.;
@@ -180,6 +228,15 @@ void vertex(){
 			VERTEX.z-=clutch*arm_w*.7;
 			float shoulder_w=step(1.25,VERTEX.y)*step(.10,abs(VERTEX.x))*step(0.,VERTEX.x*hit_side);
 			VERTEX.y-=zone_arms*.05*settle_f*shoulder_w;
+		}
+		if(shooter){
+			float arm=smoothstep(.16,.27,abs(VERTEX.x))*smoothstep(.61,1.,VERTEX.y);
+			VERTEX.x+=sign(VERTEX.x)*arm*(.114*bend+.058*(1.-up));
+			VERTEX.y+=arm*.1*bend;
+			// Relax the limbs against the landing plane after the impulse.
+			vec3 vertical=vec3(MODEL_MATRIX[0].y,MODEL_MATRIX[1].y,MODEL_MATRIX[2].y);
+			float below=max(0.,-dot(vertical,VERTEX)-.143);
+			VERTEX+=normalize(vertical)*below*(1.-smoothstep(.0,.21,up));
 		}
 	}
 }
@@ -228,11 +285,19 @@ void fragment(){
 		tint=mix(tint*vec3(1.16,1.21,1.25),color+vec3(.013,.009,.008),iris);
 		float glint=1.-smoothstep(.009,.022,length(eye-vec2(-.032,-.04)));
 		tint+=vec3(.62,.71,.79)*glint;
+		if(shooter){
+			float spoke=sin(atan(eye.y,eye.x)*31.+radius*42.);
+			vec3 iris_tone=mix(vec3(.073,.14,.13),vec3(.245,.112,.04),variation);
+			vec3 radial=iris_tone*(.84+.24*spoke)*pupil*(1.-smoothstep(.077,.105,radius));
+			tint=mix(vec3(.56,.535,.47),radial+.004,iris);
+			tint*=.64+.36*smoothstep(-.09,.01,eye.y);
+			tint+=vec3(.92,.95,1.)*glint;
+		}
 	}
 	EMISSION=vec3(0.);
 	float rough=.78;
 	float spec=.29;
-	if(fabric>3.5 && fabric<4.5){rough=.22;spec=.56;}
+	if(fabric>3.5 && fabric<4.5){rough=shooter?.145:.22;spec=.56;}
 	if(fabric<.5){
 		float edge=1.-max(0.,dot(NORMAL,VIEW));
 		float soft=edge*edge*detail;
@@ -244,6 +309,19 @@ void fragment(){
 		// Subtle warm bounce to avoid plastic skin.
 		tint+=tint*vec3(.14,.06,.04)*soft;
 		tint+=vec3(.015,.006,.004)*shadow_wrap*detail;
+		if(shooter){
+			float face=smoothstep(1.51,1.57,p.y)*smoothstep(.065,.117,p.z);
+			vec2 orbit=(vec2(abs(p.x),p.y)-vec2(.032,1.647))/vec2(.032,.019);
+			float socket=1.-smoothstep(.25,1.22,length(orbit));
+			float blush=1.-smoothstep(.01,.041,length(vec2(abs(p.x)-.044,p.y-1.611)));
+			tint*=mix(vec3(.81,.72,.67),vec3(.99,.94,.92),variation);
+			tint*=1.-.26*socket*face;
+			tint*=1.+face*blush*vec3(.048,-.071,-.086);
+			tint*=.74+.26*smoothstep(1.48,1.56,p.y)+.26*(1.-smoothstep(1.37,1.48,p.y));
+			rough=clamp(.67-.095*micro.b-.09*face+.1*socket,.52,.82);
+			spec=.21;
+			EMISSION+=tint*vec3(.084,.043,.032)*soft;
+		}
 		if(fine_detail){
 			// Attenuate pore detail once the pixel footprint exceeds a millimetre.
 			float pore=fract(52.982*fract(dot(floor(UV*19500.),vec2(.06711,.00584))));
@@ -274,7 +352,14 @@ void fragment(){
 		float strand=sin((UV.x*1.7+UV.y*.31)*17820.)*sin(UV.y*1640.);
 		float sheen=pow(max(0.,1.-abs(dot(NORMAL,VIEW))),2.2);
 		float roots=smoothstep(1.52,1.73,p.y);
-		tint*=mix(1.14,.70,roots)*(1.+.14*strand*detail);
+		if(shooter){
+			float a=atan(p.x,p.z-.015)+.52*p.y;
+			float comb=a*153.+.73*sin(p.y*34.+a*11.);
+			float fade=1.-smoothstep(.65,3.14,fwidth(comb));
+			strand=(.74*sin(comb)+.26*sin(comb*2.9))*fade;
+			tint*=.89+.22*variation+.14*sin(a*21.)*detail;
+		}
+		tint*=mix(1.14,.70,roots)*(1.+(shooter?.24:.14)*strand*detail);
 		tint+=vec3(.06,.045,.034)*sheen*detail;
 		rough=.54+.10*strand;
 		spec=.24;
@@ -286,7 +371,7 @@ void fragment(){
 		if(wardrobe==1.){
 			vec3 charcoal=mix(vec3(.040,.043,.062),vec3(.082,.041,.068),variation);
 			tint=mix(tint*.63,charcoal*(.76+luma*.73),torso);
-			float patch=1.-smoothstep(.033,.039,length(vec2((abs(p.x)-.079)*1.06,p.y-1.32)));
+			float patch=1.-smoothstep(.033,.039,length(vec2(((shooter?p.x:abs(p.x))-.079)*1.06,p.y-(shooter?1.379:1.32))));
 			float rivet=1.-smoothstep(.004,.008,abs(fract((p.y+.011)*34.)-.5)*.029);
 			float seam=1.-smoothstep(.005,.012,abs(p.x));
 			tint+=torso*smoothstep(.06,.115,p.z)*(vec3(.57,.12,.28)*patch*.65+vec3(.35)*seam*rivet*.5);
@@ -310,7 +395,8 @@ void fragment(){
 		float crest=smoothstep(1.63,1.75,p.y)*(1.-smoothstep(.034,.084,abs(p.x)));
 		tint=mix(tint,dye*(.55+dot(tint,vec3(.24,.56,.20))*.69),crest*.94);
 	} else if(wardrobe==2. && (fabric==3. || (fabric==0. && p.z>.08))){
-		float band=smoothstep(1.621,1.636,p.y)*(1.-smoothstep(1.665,1.681,p.y));
+		float band_y=p.y-(shooter?.057:0.);
+		float band=smoothstep(1.621,1.636,band_y)*(1.-smoothstep(1.665,1.681,band_y));
 		vec3 textile=mix(vec3(.22,.53,.34),vec3(.79,.29,.12),variation);
 		tint=mix(tint,textile*(.76+.24*sin(p.x*77.+p.z*62.)),band*.91);
 	}
@@ -390,6 +476,15 @@ void fragment(){
 		spec=mix(spec,.65,jewel);
 	}
 
+	if(shooter && portrait && fabric==1.){
+		float f=p.y*93.+p.x*29.+style;
+		float stitch=1.-smoothstep(.001,.003,abs(abs(p.x)-.142));
+		float stress=smoothstep(.0,.16,abs(p.x));
+		tint*=1.+detail*(.09*sin(f)*stress+.078*cos(f*.38)+stitch*.19);
+		float grazing=1.-clamp(dot(NORMAL,VIEW),0.,1.);
+		tint+=vec3(.021,.022,.024)*grazing*grazing;
+		rough=clamp(rough+.065*cos(f)*stress,.55,.95);
+	}
 	ALBEDO=tint;
 	ROUGHNESS=rough;
 	SPECULAR=spec;

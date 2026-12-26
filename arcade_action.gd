@@ -9,6 +9,7 @@ const DROP_COUNTS := [12,22,40,62]
 const MARK_LIMITS := [14,26,44,60]
 const Graphics := preload("res://graphics.gd")
 const PULSE := 0.11
+const LIGHT_TIME := .059
 const CONFIRM := 0.18
 var hit := 0.0
 var blaster := preload("res://arcade_blaster.gd").new()
@@ -26,13 +27,14 @@ var shots := 0
 var effects: Array[CPUParticles3D] = []
 var mists: Array[CPUParticles3D] = []
 var red_mat := StandardMaterial3D.new()
-var mist_mat := StandardMaterial3D.new()
 var drop_mesh := SphereMesh.new()
-var mist_mesh := SphereMesh.new()
 var marks: Array[MeshInstance3D] = []
 var mark_mesh := ArrayMesh.new()
 var mark_by_serial := {}
 var muzzle_light: OmniLight3D
+var impacts: Array[CPUParticles3D] = []
+var spark_mesh := BoxMesh.new()
+var mist_shader := ShaderMaterial.new()
 var muzzle_light_t := 0.0
 
 func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
@@ -48,25 +50,22 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	add_child(sound)
 	red_mat.vertex_color_use_as_albedo = true
 	red_mat.albedo_color = Color("#ffffff")
-	red_mat.roughness = 0.78
+	red_mat.roughness = 0.31
 	red_mat.metallic = 0.0
 	red_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	red_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	mist_mat.vertex_color_use_as_albedo = true
-	mist_mat.albedo_color = Color("#ffffff")
-	mist_mat.roughness = 1.0
-	mist_mat.metallic = 0.0
-	mist_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mist_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mist_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	drop_mesh.radius = 0.046
 	drop_mesh.height = 0.12
 	drop_mesh.radial_segments = 5
 	drop_mesh.rings = 2
-	mist_mesh.radius = 0.06
-	mist_mesh.height = 0.12
-	mist_mesh.radial_segments = 4
-	mist_mesh.rings = 1
+	mist_shader.shader = preload("res://shooter/smoke.gdshader")
+	mist_shader.set_shader_parameter("grain",load("res://shooter/mineral.res"))
+	spark_mesh.size = Vector3(.012,.047,.012)
+	var spark := StandardMaterial3D.new()
+	spark.emission_enabled = true
+	spark.emission = Color("#ffbe64")
+	spark.emission_energy_multiplier = 2.1
+	spark_mesh.material = spark
 	_build_splatter()
 	muzzle_light = OmniLight3D.new()
 	muzzle_light.light_color = Color("#ffbf7a")
@@ -79,9 +78,9 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
-	overlay.add_child(blaster)
+	player.camera.add_child(blaster)
+	blaster.setup(player)
 	_update_quality()
-	overlay.resized.connect(_update_blaster)
 	overlay.draw.connect(_draw_hud)
 	player.state_changed.connect(_control_changed)
 	_control_changed(player.locked)
@@ -117,7 +116,8 @@ func _control_changed(value: bool) -> void:
 		muzzle_light.light_energy = 0.0
 	if not value:
 		sound.stop()
-	_update_blaster()
+	blaster.visible = value
+	blaster.reset()
 	if is_instance_valid(overlay):
 		overlay.queue_redraw()
 
@@ -128,12 +128,11 @@ func _physics_process(delta: float) -> void:
 	clock = maxf(0.0,clock-delta)
 	if muzzle_light_t > 0.0:
 		muzzle_light_t = maxf(0.0,muzzle_light_t-delta)
-		muzzle_light.light_energy = 2.2 * (muzzle_light_t / PULSE)
+		muzzle_light.light_energy = .82 * (muzzle_light_t / LIGHT_TIME)
 		muzzle_light.visible = muzzle_light_t > 0.0
 	if flash > 0.0 or hit > 0.0:
 		flash = maxf(0.0,flash-delta)
 		hit = maxf(0.0,hit-delta)
-		_update_blaster()
 		overlay.queue_redraw()
 	var firing: bool = player.touch_mode or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if firing and clock <= 0.0:
@@ -185,7 +184,7 @@ func shoot() -> void:
 	shots += 1
 	flash = PULSE
 	sound.play()
-	_update_blaster()
+	_spawn_muzzle_light(blaster.fire())
 	var npc := candidate()
 	if not npc.is_empty():
 		var cam_pos: Vector3 = player.camera.global_position
@@ -197,20 +196,51 @@ func shoot() -> void:
 		if first:
 			total += 1
 		hit = CONFIRM
-		_spawn_muzzle_light(point)
 		_burst(point,bool(result.already_down))
 		var feet := Vector3(npc.render_pos.x,npc.floor_y+0.016,npc.render_pos.y)
 		var on_ground: bool = first or bool(result.already_down)
 		var stain: Vector3 = feet + npc.fall_axis * 0.75 if on_ground and npc.has("fall_axis") else Vector3(point.x,feet.y,point.z)
 		_mark(stain,npc.serial)
+	elif detail>0:
+		var start: Vector3 = player.camera.global_position
+		var ray := PhysicsRayQueryParameters3D.create(start,start-player.camera.global_basis.z*RANGE)
+		ray.exclude = [player.get_rid()]
+		var contact := player.get_world_3d().direct_space_state.intersect_ray(ray)
+		if not contact.is_empty():
+			_impact(contact.position,contact.normal)
 	overlay.queue_redraw()
+
+func _impact(pos: Vector3, normal: Vector3) -> void:
+	var puff: CPUParticles3D
+	if impacts.size() >= 4:
+		puff = impacts.pop_front()
+	else:
+		puff = CPUParticles3D.new()
+		puff.emitting = false
+		puff.one_shot = true
+		puff.explosiveness = .98
+		puff.lifetime = .29
+		puff.mesh = spark_mesh
+		puff.particle_flag_align_y = true
+		puff.initial_velocity_min = 1.35
+		puff.initial_velocity_max = 3.2
+		puff.spread = 67.
+		puff.gravity = Vector3.DOWN*9.8
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		crowd.add_child(puff)
+	impacts.append(puff)
+	puff.amount = 4+detail*3
+	puff.global_position = pos+normal*.02
+	puff.direction = normal
+	puff.restart()
+	puff.emitting = true
 
 func _spawn_muzzle_light(point: Vector3) -> void:
 	if detail < 2 or not is_instance_valid(muzzle_light):
 		return
-	muzzle_light.global_position = point + (player.camera.global_position-point).normalized()*0.35
-	muzzle_light.light_energy = 2.2
-	muzzle_light_t = PULSE
+	muzzle_light.global_position = point + (player.camera.global_position-point).normalized()*.023
+	muzzle_light.light_energy = .82
+	muzzle_light_t = LIGHT_TIME
 	muzzle_light.visible = true
 
 func _burst(point: Vector3, down := false) -> void:
@@ -274,8 +304,9 @@ func _spawn_mist(point: Vector3, down := false) -> void:
 		m.scale_amount_max = 1.1
 		m.color_ramp = Gradient.new()
 		m.color_ramp.colors = PackedColorArray([Color("#8f1a22cc"),Color("#4a080d00")])
-		m.mesh = mist_mesh
-		m.material_override = mist_mat
+		m.mesh = QuadMesh.new()
+		m.mesh.size = Vector2(.41,.41)
+		m.material_override = mist_shader
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		crowd.add_child(m)
 	mists.append(m)
@@ -294,11 +325,11 @@ func _build_splatter() -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_normal(Vector3.UP)
-	for i in 10:
+	for i in 32:
 		var angle := i * 2.4
-		var offset := Vector3(cos(angle),0,sin(angle)) * (0.57 + 0.09*sin(i)) if i else Vector3.ZERO
+		var offset := Vector3(cos(angle),0,sin(angle)) * (0.56 + 0.19*sin(i*4.7)) if i else Vector3.ZERO
 		var count := 6 if i else 36
-		var radius := (0.03 + 0.014*(i%4)) if i else 0.4
+		var radius := (0.012 + 0.015*(i%5)) if i else 0.4
 		for j in count:
 			surface.set_color(Color("#6a0d14"))
 			surface.add_vertex(offset)
@@ -345,27 +376,25 @@ func _mark(pos: Vector3, serial: int) -> void:
 	mark.set_meta("spread",spread)
 	spread.tween_property(mark,"scale",Vector3(1.45*volume,1,0.95*volume),0.55)
 
-func _update_blaster() -> void:
-	var sz := overlay.size
-	var unit := minf(sz.x,sz.y)/720.0
-	var x := sz.x*0.59
-	if player.touch_mode:
-		x = minf(sz.x*0.65,sz.x-unit*184.0)
-	var kick := sin(PI*flash/PULSE)
-	blaster.scale = Vector2.ONE*unit
-	blaster.position = Vector2(x,sz.y-157.0*unit) + Vector2(5,9)*unit*kick
-	blaster.rotation = -0.034*kick
-
 func _draw_hud() -> void:
 	var font := ThemeDB.fallback_font
 	var center := overlay.size*0.5
-	var origin := Vector2(20,94 if player.touch_mode else 72)
-	var label := ("DLC3   ·   %d   /   ∞   ·   AUTO" if player.touch_mode else "DLC3   ·   %d   /   ∞") % total
-	overlay.draw_string_outline(font,origin,label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,6,Color("#131c25"))
-	overlay.draw_string(font,origin,label,HORIZONTAL_ALIGNMENT_LEFT,-1,24,Color.WHITE)
+	var origin := Vector2(24,overlay.size.y-88)
+	if player.touch_mode:
+		origin.y = 72
+	var width := 172. if not player.touch_mode else 220.
+	overlay.draw_rect(Rect2(origin,Vector2(width,62)),Color("#101820e3"))
+	overlay.draw_rect(Rect2(origin,Vector2(3,62)),Color("#ffba61"))
+	overlay.draw_string(font,origin+Vector2(17,21),"DLC3     /     DISTRITO  01",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#cad5da"))
+	overlay.draw_string(font,origin+Vector2(16,51),"%03d"%total,HORIZONTAL_ALIGNMENT_LEFT,-1,26,Color.WHITE)
+	for i in 3:
+		var pos := origin+Vector2(88+7*i,36)
+		overlay.draw_rect(Rect2(pos,Vector2(4,13)),Color("#ffbd68"))
+		overlay.draw_line(pos+Vector2(2,0),pos+Vector2(2,-3),Color("#ffbd68"),2.)
+	overlay.draw_string(font,origin+Vector2(117,51),"∞",HORIZONTAL_ALIGNMENT_LEFT,-1,30,Color.WHITE)
+	if player.touch_mode:
+		overlay.draw_string(font,origin+Vector2(157,48),"AUTO",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#ffbd68"))
 	var energy := flash/PULSE
-	if energy > 0.0:
-		_draw_pulse(center,energy)
 	for direction in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 		var inner: Vector2 = center+direction*(5+energy*4)
 		var outer: Vector2 = inner+direction*8
@@ -374,27 +403,3 @@ func _draw_hud() -> void:
 		if hit > 0.0:
 			var diagonal: Vector2 = direction.rotated(PI/4.0)
 			overlay.draw_line(center+diagonal*9,center+diagonal*18,Color(1,0.21,0.31,hit/CONFIRM),3,true)
-
-func _draw_pulse(center: Vector2, energy: float) -> void:
-	var source := blaster.position
-	var unit := blaster.scale.x
-	# A brief discrete warm streak, not a continuous light beam.
-	var direction := (center-source).normalized()
-	var end := source.lerp(center,1.0-energy)
-	var start := end-direction*minf(26.0*unit,source.distance_to(end))
-	overlay.draw_line(start,end,Color(1.0,0.74,0.30,energy*0.72),maxf(1.0,1.9*unit),true)
-	var radius := unit*energy
-	if detail >= 2:
-		for i in 5:
-			var drift := Vector2.RIGHT.rotated(i*TAU/5.0+shots*2.4)
-			overlay.draw_circle(source+drift*unit*(39.0-14.0*energy),2.1*radius,Color(1.0,0.62,0.20,energy*0.8))
-	if detail == 3:
-		overlay.draw_circle(source+Vector2(10,-14)*unit,unit*(24-8*energy),Color(0.50,0.44,0.38,0.10*energy))
-	var rays := 8 if detail >= 2 else 5
-	for i in rays:
-		var ray := Vector2.RIGHT.rotated(i*TAU/rays+shots*2.4)
-		var spread := ray.orthogonal()*radius*6
-		var tip := source+ray*radius*(38 if i%2 else 24)
-		overlay.draw_colored_polygon([source-spread,tip,source+spread],Color(1.0,0.56,0.16,energy*0.9))
-	overlay.draw_circle(source,13*radius,Color(1.0,0.80,0.35,energy))
-	overlay.draw_circle(source,7*radius,Color(1.0,0.96,0.78,energy))

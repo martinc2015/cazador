@@ -27,10 +27,10 @@ func _init(settings: Graphics) -> void:
 	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
 	var group := ButtonGroup.new()
-	for i in 3:
+	for i in Graphics.LABELS.size():
 		var button := Button.new()
 		button.text = "%d   %s" % [i+1, graphics.LABELS[i]]
-		button.custom_minimum_size = Vector2(146,52)
+		button.custom_minimum_size = Vector2(126,52)
 		button.toggle_mode = true
 		button.button_group = group
 		button.add_theme_color_override("font_pressed_color",Color("#6cebf1"))
@@ -103,7 +103,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		close()
 		return
-	elif event.keycode in [KEY_1, KEY_2, KEY_3]:
+	elif event.keycode in [KEY_1, KEY_2, KEY_3, KEY_4]:
 		select_level(event.keycode - KEY_1)
 	else:
 		return

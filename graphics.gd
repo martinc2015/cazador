@@ -2,8 +2,8 @@ extends RefCounted
 
 const Desktop := preload("res://desktop_quality.gd")
 const Mobile := preload("res://mobile_quality.gd")
-const MOBILE_SCALE := [0.61, 0.77, 0.92]
-const LABELS := ["Bajo", "Medio", "Alto"]
+const MOBILE_SCALE := [0.61, 0.77, 0.92, 1.0]
+const LABELS := ["Bajo", "Medio", "Alto", "Ultra"]
 enum Field { ATLAS, SHADOW_RANGE, CASCADES, AMBIENT, LAMP_RANGE, MSAA, MIP_BIAS, LOD }
 # Shadow atlas, range, cascades, ambient energy, lamp range, MSAA, mip bias,
 # and pedestrian distances in metres (near, medium, draw limit).
@@ -11,11 +11,13 @@ const WINDOWS := [
 	[1024, 42, 0, 0.52, 0, Viewport.MSAA_DISABLED, 0.65, Vector3(6, 18, 48)],
 	[2048, 84, 1, 0.44, 44, Viewport.MSAA_2X, 0.0, Vector3(8, 24, 60)],
 	[4096, 128, 2, 0.42, 84, Viewport.MSAA_4X, -0.35, Vector3(13, 36, 82)],
+	[8192, 166, 2, 0.42, 96, Viewport.MSAA_8X, -0.24, Vector3(18, 45, 106)],
 ]
 const WEB := [
 	[0, 0, 0, 0.54, 0, Viewport.MSAA_DISABLED, 1.1, Vector3(4, 13, 39)],
 	[1024, 48, 0, 0.48, 28, Viewport.MSAA_2X, 0.35, Vector3(6, 18, 50)],
 	[2048, 72, 1, 0.44, 42, Viewport.MSAA_4X, -0.05, Vector3(9, 26, 62)],
+	[4096, 96, 2, 0.44, 56, Viewport.MSAA_4X, -0.10, Vector3(12, 32, 74)],
 ]
 
 const DEFAULT_PATH := "user://graphics.cfg"
@@ -135,10 +137,10 @@ func apply(city, quality: int) -> void:
 	viewport.msaa_3d = settings[Field.MSAA]
 	if touch_web:
 		viewport.scaling_3d_scale = 0.48 if mobile_economy else MOBILE_SCALE[level]
-		viewport.msaa_3d = Viewport.MSAA_2X if level == 2 else Viewport.MSAA_DISABLED
+		viewport.msaa_3d = Viewport.MSAA_2X if level >= 2 else Viewport.MSAA_DISABLED
 	var advanced := not web and RenderingServer.get_current_rendering_method() == "forward_plus"
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if advanced and level == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
-	city.environment.ssao_enabled = advanced and level == 2
+	city.environment.ssao_enabled = advanced and level >= 2
 	city.environment.ssao_radius = 1.1
 	city.environment.ssao_intensity = 1.6
 	city.environment.set("ssao_detail", 0.65)
@@ -151,10 +153,10 @@ func apply(city, quality: int) -> void:
 	city.environment.glow_enabled = advanced and level >= 1
 	city.environment.set_glow_level(1, level >= 1)
 	city.environment.set_glow_level(2, level >= 1)
-	city.environment.set_glow_level(3, level == 2)
-	city.environment.glow_intensity = 0.24 if level == 2 else 0.10
+	city.environment.set_glow_level(3, level >= 2)
+	city.environment.glow_intensity = 0.24 if level >= 2 else 0.10
 	city.environment.glow_strength = 0.78
-	city.environment.glow_bloom = 0.02 if level == 2 else 0.0
+	city.environment.glow_bloom = 0.02 if level >= 2 else 0.0
 	city.environment.glow_hdr_threshold = 1.2
 	city.environment.ambient_light_energy = settings[Field.AMBIENT]
 	for lamp in city.lamps:
@@ -162,7 +164,7 @@ func apply(city, quality: int) -> void:
 		lamp.distance_fade_enabled = true
 		lamp.distance_fade_begin = settings[Field.LAMP_RANGE]
 		lamp.distance_fade_length = 6.0
-		lamp.shadow_enabled = advanced and level == 2 and settings[Field.LAMP_RANGE] > 0
+		lamp.shadow_enabled = advanced and level >= 2 and settings[Field.LAMP_RANGE] > 0
 	city.sun.shadow_enabled = settings[Field.ATLAS] > 0
 	city.sun.shadow_bias = 0.035
 	city.sun.shadow_normal_bias = 1.2
@@ -177,6 +179,8 @@ func apply(city, quality: int) -> void:
 	if touch_web and mobile_economy:
 		crowd.lod_distances = Vector3(3.2,8.5,27.0)
 	crowd.shared_material.set_shader_parameter("mip_bias", settings[Field.MIP_BIAS])
-	var fine := not web and level == 2 and OS.has_feature("windows")
+	var fine := not web and level >= 2 and OS.has_feature("windows")
 	crowd.shared_material.set_shader_parameter("fine_detail", fine)
 	crowd.shared_material.set_shader_parameter("relief", load("res://assets/peatones/relieve.webp") if fine else null)
+	if city.game_mode == "dlc3":
+		city.district.configure(city, level, advanced)

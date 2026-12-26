@@ -29,6 +29,7 @@ var rng := RandomNumberGenerator.new()
 var player: CharacterBody3D
 var sight_bodies := {}
 var pedestrian_paths := preload("res://pedestrian_paths.gd").new()
+var district: Node3D
 
 func _process(_delta: float) -> void:
 	if not is_instance_valid(player):
@@ -74,6 +75,10 @@ func _ready() -> void:
 	rng.seed = 918302
 	build_materials()
 	build_atmosphere()
+	if game_mode == "dlc3":
+		district = load("res://shooter/district.gd").new()
+		add_child(district)
+		district.setup(self)
 	build_road_grid()
 	if OS.has_feature("web"):
 		_web_loading("edificios")
@@ -81,6 +86,8 @@ func _ready() -> void:
 	build_blocks()
 	build_transit()
 	build_visual_horizon()
+	if district:
+		district.finish(self)
 	submit_batches()
 	player = Player.new()
 	player.name = "Explorador"
@@ -184,14 +191,23 @@ func build_materials() -> void:
 func shape(pos: Vector3, size: Vector3, mat: String, spin := 0.0, form := "box") -> void:
 	# The only spheres are tree crowns, circular in the horizontal plane.
 	pedestrian_paths.register(pos,size,spin if form == "box" else 0.0)
+	if district:
+		# Preserve the exact placement, sight proxy and path data. Only the
+		# submitted mesh changes, and the trees keep consuming the same RNG.
+		if form == "sphere":
+			return
+		if mat in ["glass","glass2","window_warm","window_cool"]:
+			form = "pane"
+			district.pane(cell,pos,size,mat)
 	var key := "%d:%d:%s:%s" % [cell.x, cell.y, mat, form]
-	if not batches.has(key):
-		batches[key] = [mat, form, []]
-	var basis := Basis(Vector3.UP, spin).scaled_local(size)
-	batches[key][2].append(Transform3D(basis, pos))
+	if form != "pane":
+		if not batches.has(key):
+			batches[key] = [mat, form, []]
+		var basis := Basis(Vector3.UP, spin).scaled_local(size)
+		batches[key][2].append(Transform3D(basis, pos))
 	# Street furniture and facade details are rendered without player collisions.
 	# Only boxes crossing a possible eye-to-waist ray need a query shape.
-	if form == "box" and pos.y + size.y*0.5 >= 0.93 and pos.y - size.y*0.5 <= 2.0 and minf(size.x,size.z) < 3.0:
+	if form != "sphere" and pos.y + size.y*0.5 >= 0.93 and pos.y - size.y*0.5 <= 2.0 and minf(size.x,size.z) < 3.0:
 		if not sight_bodies.has(cell):
 			var body := StaticBody3D.new()
 			body.collision_layer = 2
@@ -347,7 +363,7 @@ func _add_obelisk(parent: Node3D) -> void:
 	monument.position = Vector3(0.0, -0.09, -LIMIT - 13.0)
 	parent.add_child(monument)
 	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("#d4ccbc")
+	stone.albedo_color = Color("#b1a085") if district else Color("#d4ccbc")
 	stone.roughness = 0.86
 
 	# The four-sided frustum and tip line up on all faces.
@@ -487,6 +503,8 @@ func build_blocks() -> void:
 				props(Vector3(x+15.7,0,z-2.0))
 
 func building(p: Vector3, w: float, d: float, h: float, sx: float, sz: float, typ: int, detail: bool) -> void:
+	if district:
+		district.tower(cell,p,w,d,h,sx,sz,typ)
 	var facing_z := sz
 	var facing_x := sx
 	var cladding: String = ["stone", "concrete", "ochre", "steel"][typ]
@@ -574,6 +592,8 @@ func billboard(at: Vector3, side: float, typ: int) -> void:
 	place_sign("CONEXIÓN URBANA",at+Vector3(0.35,-0.65,side*0.2),yaw,24,0.020,"gold")
 
 func tree(p: Vector3) -> void:
+	if district:
+		district.tree(cell,p)
 	shape(p+Vector3(0,0.33,0),Vector3(2.05,0.40,2.05),"trim")
 	shape(p+Vector3(0,1.55,0),Vector3(0.24,2.8,0.24),"wood")
 	for k in range(7):
@@ -590,6 +610,8 @@ func props(p: Vector3) -> void:
 	shape(p+Vector3(-0.22,0.9,2.95),Vector3(0.14,0.45,1.90),"wood")
 
 func market(p: Vector3) -> void:
+	if district:
+		district.center = p
 	shape(p+Vector3(0,0.18,0),Vector3(13,0.22,12.9),"walk")
 	for i in range(3):
 		var o := p + Vector3(-3.25+i*3.3,0.0,-0.25)

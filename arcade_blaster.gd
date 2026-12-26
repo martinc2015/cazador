@@ -1,57 +1,142 @@
-extends Node2D
-## Cached, fictional arcade prop silhouette. No real weapon model.
-const INK := Color("#101217")
-const METAL := Color("#343b41")
-const EDGE := Color("#7c858a")
-const DARK := Color("#20262b")
-const AMBER := Color("#e5ba75")
+extends Node3D
+## The prop is a miniature within the collision capsule. Aim and camera remain independent.
+const SCALE := .257
 var detail := 0
+var player: CharacterBody3D
+var model := MeshInstance3D.new()
+var flare := MeshInstance3D.new()
+var bloom := ShaderMaterial.new()
+var smoke := CPUParticles3D.new()
+var brass: Array[MeshInstance3D] = []
+var life := PackedFloat32Array()
+var recoil := .0
+var speed := .0
+var tilt := .0
+var drift := Vector2.ZERO
+var last := Vector2.ZERO
+var sequence := 0
+
+func setup(p: CharacterBody3D) -> void:
+	player = p
+	scale = Vector3.ONE*SCALE
+	var prop := preload("res://shooter/prop.gd").new()
+	model.mesh = prop.build()
+	var metal := ShaderMaterial.new()
+	metal.shader = preload("res://shooter/receiver.gdshader")
+	metal.set_shader_parameter("wear",load("res://shooter/mineral.res"))
+	model.material_override = metal
+	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(model)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(.55,.55)
+	flare.mesh = quad
+	bloom.shader = preload("res://shooter/flare.gdshader")
+	flare.material_override = bloom
+	flare.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	model.add_child(flare)
+	flare.position = Vector3(0,0,-.66)
+	flare.hide()
+	smoke.emitting = false
+	smoke.one_shot = true
+	smoke.amount = 12
+	smoke.lifetime = .53
+	smoke.explosiveness = .51
+	smoke.local_coords = true
+	smoke.direction = Vector3(.18,.55,-.41)
+	smoke.initial_velocity_min = .24
+	smoke.initial_velocity_max = .61
+	smoke.gravity = Vector3(0,.36,0)
+	smoke.color_ramp = Gradient.new()
+	smoke.color_ramp.colors = PackedColorArray([Color(.68,.63,.59,.22),Color(.48,.47,.45,0)])
+	smoke.scale_amount_curve = Curve.new()
+	smoke.scale_amount_curve.add_point(Vector2(.0,.26))
+	smoke.scale_amount_curve.add_point(Vector2(1.,1.))
+	smoke.mesh = quad
+	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var vapor := ShaderMaterial.new()
+	vapor.shader = preload("res://shooter/smoke.gdshader")
+	vapor.set_shader_parameter("grain",load("res://shooter/mineral.res"))
+	smoke.material_override = vapor
+	add_child(smoke)
+	var casing := CylinderMesh.new()
+	casing.radial_segments = 10
+	casing.rings = 0
+	casing.top_radius = .009
+	casing.bottom_radius = .010
+	casing.height = .042
+	var shell := StandardMaterial3D.new()
+	shell.metallic = .79
+	shell.roughness = .31
+	shell.albedo_color = Color("#d9a04e")
+	for i in 5:
+		var case_mesh := MeshInstance3D.new()
+		case_mesh.mesh = casing
+		case_mesh.material_override = shell
+		case_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		case_mesh.hide()
+		add_child(case_mesh)
+		brass.append(case_mesh)
+		life.append(.0)
+	reset()
+
+func reset() -> void:
+	last = Vector2(player.rotation.y,player.head.rotation.x)
+	drift = Vector2.ZERO
+	speed = 0.
+	recoil = 0.
+	flare.hide()
+	smoke.emitting = false
+	life.fill(0.)
+	for item in brass:
+		item.hide()
+	_process(0.)
 
 func set_detail(value: int) -> void:
-	if detail != value:
-		detail = value
-		queue_redraw()
+	detail = value
 
-func _panel(points: PackedVector2Array, color: Color, edge := 2.0) -> void:
-	draw_colored_polygon(points,color)
-	if edge > 0.0:
-		points.append(points[0])
-		draw_polyline(points,INK,edge,true)
+func fire() -> Vector3:
+	sequence += 1
+	speed += 24.
+	tilt = sin(sequence*2.4)
+	bloom.set_shader_parameter("angle",sequence*1.74)
+	bloom.set_shader_parameter("energy",1.)
+	flare.show()
+	if detail > 0:
+		smoke.position = model.transform*flare.position
+		if not smoke.emitting:
+			smoke.restart()
+			smoke.emitting = true
+		var slot := sequence%brass.size()
+		life[slot] = .45
+		brass[slot].show()
+	return flare.global_position
 
-func _draw() -> void:
-	# Long, matte charcoal silhouette, with bright edges separating the faces.
-	_panel([Vector2(-13,-4),Vector2(13,-4),Vector2(23,15),Vector2(57,91),Vector2(23,99),Vector2(-17,23)],DARK,4)
-	_panel([Vector2(-7,0),Vector2(8,0),Vector2(17,14),Vector2(44,84),Vector2(18,78)],METAL,0)
-	draw_line(Vector2(5,4),Vector2(36,77),EDGE,3,true)
-	_panel([Vector2(-20,58),Vector2(23,38),Vector2(48,44),Vector2(91,118),Vector2(22,143),Vector2(-29,91)],METAL,4)
-	_panel([Vector2(-19,58),Vector2(23,38),Vector2(48,44),Vector2(29,66),Vector2(-21,82)],EDGE,1)
-	for i in 4:
-		var k := Vector2(7*i,10*i)
-		draw_line(Vector2(-13,86)+k,Vector2(16,73)+k,INK,6,true)
-	# The main prop and graphic lower grip form a recognisable automatic arcade silhouette.
-	_panel([Vector2(-28,97),Vector2(31,66),Vector2(70,78),Vector2(96,113),Vector2(159,195),Vector2(-44,215)],DARK,5)
-	_panel([Vector2(-26,97),Vector2(31,66),Vector2(70,78),Vector2(82,98),Vector2(26,108),Vector2(-29,121)],Color("#677175"),2)
-	_panel([Vector2(71,103),Vector2(98,117),Vector2(170,201),Vector2(121,213),Vector2(67,145)],Color("#151b20"),4)
-	_panel([Vector2(-16,113),Vector2(40,94),Vector2(81,107),Vector2(117,164),Vector2(87,199),Vector2(-42,211)],METAL,4)
-	_panel([Vector2(-10,122),Vector2(36,110),Vector2(72,117),Vector2(96,150),Vector2(-17,163)],Color("#424b50"),2)
-	_panel([Vector2(-25,149),Vector2(-43,211),Vector2(1,214),Vector2(27,166)],Color("#171e22"),4)
-	_panel([Vector2(54,156),Vector2(108,146),Vector2(150,212),Vector2(90,230)],Color("#252b30"),4)
-	draw_line(Vector2(63,161),Vector2(94,218),EDGE,2,true)
-	# A small fictional counter plate; the actual ammunition is infinite.
-	_panel([Vector2(8,126),Vector2(52,116),Vector2(67,135),Vector2(17,149)],INK,2)
-	var symbol := PackedVector2Array()
-	for i in 33:
-		var a := i*TAU/32.0
-		symbol.append(Vector2(36+18*sin(a),133+7*sin(2*a)-4*sin(a)))
-	draw_polyline(symbol,AMBER,2.6,true)
-	if detail >= 2:
-		draw_polyline([Vector2(-28,177),Vector2(-14,151),Vector2(-7,149)],EDGE,1.8,true)
-		draw_polyline([Vector2(82,108),Vector2(99,120),Vector2(119,149)],EDGE,1.7,true)
-		for i in 3:
-			var offset := Vector2(i*12,-i*3)
-			draw_circle(Vector2(2,117)+offset,2,Color("#b7bfc0"))
-	if detail == 3:
-		for i in 5:
-			var k := Vector2(i*4,i*7)
-			draw_line(Vector2(82,161)+k,Vector2(100,155)+k,Color("#4a5256"),1.4,true)
-		draw_line(Vector2(-8,52),Vector2(18,95),Color("#b0b7ba"),1.3,true)
+func _process(dt: float) -> void:
+	if not visible or not player:
+		return
+	# Analytic damped spring, independent of physics frequency.
+	var decay := exp(-25.*dt)
+	var temp := (speed+25.*recoil)*dt
+	speed = (speed-25.*temp)*decay
+	recoil = (recoil+temp)*decay
+	var view := Vector2(player.rotation.y,player.head.rotation.x)
+	drift = (drift+(view-last).limit_length(.08)).limit_length(.17)*exp(-dt*10.)
+	last = view
+	var step := float(player.bob)
+	var weight := minf(1.,player.velocity.length()*.22)
+	var aspect := get_viewport().get_visible_rect().size.aspect()
+	var offset := minf(.193,.196*aspect)
+	model.position = Vector3(offset+weight*.009*sin(step*.5)+drift.x*.09,-.259+weight*.007*cos(step)-drift.y*.09,.068*recoil-.45)
+	model.rotation = Vector3(.054+.173*recoil,.138+tilt*recoil*.033,-.052+.07*tilt*recoil+.21*drift.x)
+	if flare.visible:
+		var energy := float(bloom.get_shader_parameter("energy"))-dt*21.
+		bloom.set_shader_parameter("energy",maxf(.0,energy))
+		flare.visible = energy>0.
+	for i in life.size():
+		if life[i]<=0.:
+			continue
+		life[i] -= dt
+		var t := .45-life[i]
+		brass[i].position = model.position+Vector3(.075+t*(1.35+i*.12),.026+1.41*t-5.4*t*t,-.13+t*.51)
+		brass[i].rotation = Vector3(t*21.,t*16.,i+t*32.)
+		brass[i].visible = life[i]>0.

@@ -50,7 +50,8 @@ function writePack(header, entries) {
 export function splitDistrict(pack) {
   const {header,entries} = readPack(pack), boot = new Map(), district = new Map();
   for (const [path,entry] of entries) {
-    const lazy = path.startsWith("assets/peatones/") || path.startsWith(".godot/imported/atlas.webp-");
+    const lazy = path.startsWith("assets/peatones/") || path.startsWith(".godot/imported/atlas.webp-") ||
+      path === "shooter/mineral.res";
     (lazy ? district : boot).set(path,entry);
   }
   if (!boot.has("project.binary") || !district.has("assets/peatones/humano_00_cerca.res") ||

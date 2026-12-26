@@ -49,6 +49,9 @@ func _ready() -> void:
 	add_child(cross)
 	bottom = Label.new()
 	bottom.position = Vector2(24.0, 21.0)
+	if get_parent().game_mode == "dlc3":
+		bottom.add_theme_font_size_override("font_size",14)
+		cross.modulate.a = 0.
 	bottom.text = CONTROLS
 	bottom.add_theme_color_override("font_color", Color("#d3e5e9"))
 	bottom.add_theme_constant_override("outline_size", 6)
@@ -104,7 +107,7 @@ func update_state(locked: bool) -> void:
 	bottom.visible = locked and touch == null
 	if touch:
 		touch.visible = locked and not get_tree().paused
-	bottom.text = (CONTROLS + "    /    Clic sostenido: disparar" if get_parent().game_mode == "dlc3" else CONTROLS) + ("    /    Clic para capturar el ratón" if locked and get_parent().player.web_free_look else "")
+	bottom.text = ("F2   Gráficos      /      Esc   Pausa      /      Mantené el clic para disparar" if get_parent().game_mode == "dlc3" else CONTROLS) + ("    /    Clic para capturar el ratón" if locked and get_parent().player.web_free_look else "")
 
 func _pause() -> void:
 	var player = get_parent().player

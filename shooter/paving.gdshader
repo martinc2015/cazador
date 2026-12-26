@@ -30,10 +30,11 @@ void fragment(){
 		float track=1.-smoothstep(.08,.63,abs(abs(road-2.86)-.85));
 		float shoulder=smoothstep(5.1,6.4,road);
 		float water=smoothstep(.565,.74,patina.a*.60+grit.a*.40+shoulder*.13);
-		tone*=1.+variation*1.89+.19*shoulder-.13*track-.41*water;
-		rough=mix(.83-.12*track,.32,water)+.28*variation;
+		float cracks=1.-smoothstep(.0,.012,abs(sin((p.x+p.y)*1.7+patina.a*5.))-.985)*.08;
+		tone*=1.+variation*1.89+.19*shoulder-.13*track-.41*water-cracks;
+		rough=mix(.83-.12*track,.32,water)+.28*variation+.12*cracks;
 		bump*=.66-.54*water;
-		ao=1.-.43*smoothstep(6.07,6.4,road);
+		ao=1.-.43*smoothstep(6.07,6.4,road)-.08*cracks;
 		if(kind==3){
 			float worn=smoothstep(.27,.42,grit.b*.75+.25*patina.a);
 			tint=mix(vec3(.09,.095,.103),tint,worn);

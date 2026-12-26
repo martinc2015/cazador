@@ -7,16 +7,17 @@ func _initialize() -> void:
 
 func _no_focus_window() -> void:
 	var ds := DisplayServer
-	# Best effort: no focus, minimized, offscreen-sized. Do not control user desktop beyond this window.
+	# Best effort: no focus and offscreen so it renders without stealing focus.
+	# Do NOT minimize: minimized windows can throttle rendering and distort results.
 	if ds.has_method("window_set_flag"):
 		ds.window_set_flag(ds.WINDOW_FLAG_NO_FOCUS, true)
 		ds.window_set_flag(ds.WINDOW_FLAG_BORDERLESS, true)
 	if ds.has_method("window_set_mode"):
-		ds.window_set_mode(ds.WINDOW_MODE_MINIMIZED)
-	if ds.has_method("window_set_position"):
-		ds.window_set_position(Vector2i(-2400, -2400))
+		ds.window_set_mode(ds.WINDOW_MODE_WINDOWED)
 	if ds.has_method("window_set_size"):
 		ds.window_set_size(Vector2i(1920, 1080))
+	if ds.has_method("window_set_position"):
+		ds.window_set_position(Vector2i(-3200, -3200))
 
 func _parse_args() -> Dictionary:
 	var out := {"output":"","quality":2,"samples":600,"warmup":180,"seed":1020}

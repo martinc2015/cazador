@@ -31,14 +31,17 @@ func _pose(npc: Dictionary, bone: int, p: Vector3) -> Vector3:
 		phase_frac = float(npc.stride_phase)
 	else:
 		phase_frac = fposmod(crowd.walk_time*gait.g + gait.r,1.0)
-	var phase := phase_frac*32.0
-	var first := int(npc.type)*32
+	var frames := crowd.frame_count
+	var phase := phase_frac*float(frames)
+	var first := int(npc.type)*frames
 	var a := _bone(first+int(phase),bone,p)
-	var b := _bone(first+(int(phase)+1)%32,bone,p)
+	var b := _bone(first+(int(phase)+1)%frames,bone,p)
 	var point := a.lerp(b,phase-int(phase))*Vector3(-1,1,-1)
 	var posture := gait.b-0.5
 	point.z += posture*0.062*maxf(0.0,point.y-0.92)
-	point.x += posture*0.018*sin(phase*0.19635)*smoothstep(0.15,1.3,point.y)
+	# Preserve the legacy 32-frame calculation; DLC3 uses the shader's full cycle.
+	var gait_phase := phase*0.19635 if frames == 32 else phase_frac*TAU
+	point.x += posture*0.018*sin(gait_phase)*smoothstep(0.15,1.3,point.y)
 	return point
 
 static func _transform(npc: Dictionary) -> Transform3D:

@@ -1,3 +1,73 @@
+# DLC3 — Corrección exclusiva de hitboxes 32/64 (desde `85de795`)
+
+**Bloqueo de la revisión anterior resuelto: 13/13 comprobaciones pasan.** La
+corrección se limita al muestreo de poses de colisión en `pedestrian_sight.gd`.
+Este apartado reemplaza el estado «NO aprobado» por la regresión 32/64 que figura
+más abajo; los antecedentes y las evidencias del fallo se conservan como historial.
+No se publica ni se modifica main.
+
+## Cambio exacto
+
+- El avance de fase, el inicio de las filas de cada perfil y la interpolación
+  circular usan `crowd.frame_count` en lugar del 32 fijo: **64 en DLC3**, **32 en
+  los demás modos**. El último cuadro interpola con el primero del mismo perfil.
+- La fase de postura se normaliza al ciclo completo para las 64 muestras. El
+  cálculo numérico anterior de 32 muestras se conserva para los demás DLC.
+- No se modifican hitboxes/cápsulas, zonas, daño, letalidad, reglas de reacción,
+  gráficos, shaders, modelos, paletas, animaciones, recursos ni ajustes de calidad
+  o rendimiento. Se mantienen 40 perfiles, tres LOD y 900 peatones en DLC3.
+
+## Verificación efectuada
+
+- `tests/reactions.gd`: **OK**. Pasan «Zona de pie detectada» y «Pie: colapsa en el
+  acto», las auditorías de clasificación/lados y las **200 caídas consolidadas**.
+  No se alteró esta prueba para obtener el resultado.
+- Nueva prueba `tests/hitbox_animation_sync.gd`: **64.800 comparaciones**, todos
+  los perfiles y los 15 huesos de rigs de 32/64 muestras; nueve fases, incluida
+  la interpolación de cierre, marcha normal, fase acumulada, reacción y caída
+  congelada con código empaquetado. Diferencia numérica máxima de muestreo de
+  paleta: **2,4031×10⁻⁷ m**, frente a tolerancia de 2×10⁻⁶ m. No es una afirmación
+  de coincidencia exacta entre cápsulas y cada píxel de la superficie deformada.
+- `tests/run_headless_checks.py` ejecuta ahora la batería completa, incluida
+  reactions, para no omitir nuevamente esta regresión. **13/13 OK**, sin errores
+  GDScript: humanoid_conversion, dlc3_catalog, hitbox_animation_sync, dlc3,
+  reactions, graphics, dlc, menu_smoke, smoke, controles (`--partida`), navigation,
+  detection y skins_gallery.
+- Los tests de DLC/DLC2, menú, controles, navegación, detección y la comparación
+  de todos los rigs de 32 muestras pasan. No se detectaron efectos sobre los otros
+  DLC en estas comprobaciones. Los recursos originales permanecen intactos.
+- Exportaciones locales Windows y Web: **OK**. `reactions.gd` pasa contra el PCK
+  Windows corregido; la prueba de sincronización de paletas pasa contra Web PCK.
+  El smoke del navegador llega de menú a DLC3/ciudad_lista sin excepciones JS ni
+  errores GDScript. Se mantiene la advertencia conocida de occlusion culling de
+  la plantilla Web. Chromium headless/SwiftShader no es un benchmark RX 6600.
+- Todo se ejecutó en segundo plano, sin ventana visible, audio Dummy o navegador
+  silenciado, sin controlar el escritorio.
+
+Evidencia de la corrección: `tests/evidence/dlc3_40/hitbox_fix/` (13 logs, pruebas
+contra paquetes y `report.json`). Logs y paquetes locales de esta tarea:
+`.godot/dlc3-hitbox-sync/`, ignorados por Git. Se mantiene el versionado automático
+para identificar el commit correctivo en las metadata de Windows y Web.
+
+## Pendientes que NO se abordaron en esta tarea
+
+- No se midieron FPS nuevos ni se hicieron optimizaciones. Los benchmarks RX 6600
+  anteriores siguen como antecedentes: Alto tiene 1% low de 116,86/117,92 FPS en
+  cruce/disparo; el margen de 120 estables continúa pendiente. Ultra superó 60 en
+  las condiciones ya documentadas. No se presentan esas cifras como una medición
+  nueva de este cambio.
+- Se conservan los pendientes de tarjetas de cabello, bordes de prendas, revisión
+  visual de detalle y sesiones largas. Ninguno se modificó para corregir este bug.
+- Guardar y continuar únicamente en **backup/dlc3-v1.062-final-review**. El workflow
+  de publicación sigue limitado a push sobre main; no se cambia ni se activa.
+- Los archivos ajenos preexistentes de audio, imágenes y UIDs no se incluyen en
+  el commit de esta corrección. El resultado del push se verifica contra la
+  referencia remota después de crear el commit.
+
+---
+
+## Historial: revisión que detectó el desacople, ya corregido arriba
+
 # DLC3 1.062 — Revisión final sobre `3b2a82b` (26/12/2026)
 
 **Resultado: respaldo de desarrollo; NO aprobado para publicar.** Se encontró una

@@ -1,0 +1,4 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[MESH] @MeshInstance3D@2 bones=[14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0] vertices=3 triangles=1 blink=false
+Converter named-bone/weight regression: errors=0

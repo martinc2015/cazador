@@ -1,0 +1,59 @@
+{
+    "base_commit":  "85de795a9132e2c6b6a0cd24f6470da77a452334",
+    "checked_at":  "2026-12-26T20:44:52.4983743-03:00",
+    "scope":  "Only CPU collision pose sampling: per-profile stride, frame interpolation wrap, normalized posture phase",
+    "runtime_file_changed":  "pedestrian_sight.gd",
+    "dlc3":  {
+                 "profiles":  40,
+                 "frames":  64,
+                 "lods":  3,
+                 "pedestrians":  900
+             },
+    "legacy_modes":  {
+                         "profiles":  20,
+                         "frames":  32,
+                         "legacy_posture_formula_preserved":  true
+                     },
+    "source_checks_total":  13,
+    "source_checks_passed":  13,
+    "source_checks_failed":  0,
+    "source_checks":  [
+                          "humanoid_conversion",
+                          "dlc3_catalog",
+                          "hitbox_animation_sync",
+                          "dlc3",
+                          "reactions",
+                          "graphics",
+                          "dlc",
+                          "menu_smoke",
+                          "smoke",
+                          "controles",
+                          "navigation",
+                          "detection",
+                          "skins_gallery"
+                      ],
+    "sync_probe":  {
+                       "max_error_m_64":  2.4028122E-07,
+                       "phases":  9,
+                       "states":  [
+                                      "running",
+                                      "accumulated",
+                                      "frozen",
+                                      "reaction"
+                                  ],
+                       "max_error_m_32":  2.4030288E-07,
+                       "tolerance_m":  2E-06,
+                       "bones":  15,
+                       "comparisons":  64800
+                   },
+    "source_reactions":  "OK, including foot zone and immediate collapse, all classification audits and 200 settled falls",
+    "windows_export_reactions":  "OK",
+    "web_export_palette_sync":  "OK",
+    "web_browser_smoke":  "OK, Chromium headless / SwiftShader; known occlusion-culling warning retained",
+    "graphics_resources_and_settings_changed":  false,
+    "gameplay_rules_changed":  false,
+    "performance_tuning_changed":  false,
+    "new_gpu_benchmarks":  false,
+    "push_destination":  "origin/backup/dlc3-v1.062-final-review",
+    "main_remote_before":  "ba7c1fdaf9f0d39a4054b956e66846ae30a8854f"
+}

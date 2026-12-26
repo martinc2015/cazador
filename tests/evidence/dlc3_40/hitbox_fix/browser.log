@@ -1,0 +1,12 @@
+log Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+log OpenGL API OpenGL ES 3.0 (WebGL 2.0 (OpenGL ES 3.0 Chromium)) - Compatibility - Using Device: WebKit - WebKit WebGL
+log Build configuration: Emscripten 4.0.20, single-threaded, no GDExtension support.
+WEB MENU READY
+warning [.WebGL-0x445c034a5c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x445c034a5c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+error WARNING: Occlusion culling is disabled at build-time.
+error    at: _print_warning (./servers/rendering/renderer_scene_occlusion_cull.h:211)
+warning [.WebGL-0x445c034a5c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels
+warning [.WebGL-0x445c034a5c00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)
+WEB DLC3 READY {'portada': 955, 'motor_listo': 989, 'preparacion': 1121, 'edificios': 1227, 'peatones': 1382, 'ciudad_lista': 3519}
+WEB DLC3 SMOKE: OK; known engine warnings=2; headless Chromium / SwiftShader

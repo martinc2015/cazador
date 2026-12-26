@@ -6,6 +6,7 @@ var center := Vector3.ZERO
 var panes := {}
 var accents := {}
 var trees := {}
+var shrubs := {}
 var shade := StandardMaterial3D.new()
 var glass := ShaderMaterial.new()
 var blocks: Array[Rect2] = []
@@ -174,8 +175,9 @@ func tower(cell: Vector2i,p: Vector3,w: float,d: float,h: float,sx: float,sz: fl
 			box(cell,bal,Vector3(0,1.16,.96),Vector3(span,.061,.074),metal)
 			if f <= 4:
 				box(cell,bal,Vector3(-span*.32,.94,.97),Vector3(1.42,.28,.36),Color("#a55b43"))
-				for k in 7:
-					box(cell,bal,Vector3(-span*.32+(k-3)*.18,1.12,1.01),Vector3(.23,.21+.13*sin(k*2.),.35),Color("#62743c").lightened(.09*cos(k*3.)))
+				if not shrubs.has(cell):
+					shrubs[cell] = []
+				shrubs[cell].append([bal*Transform3D(Basis.from_scale(Vector3(.40,.24,.34)),Vector3(-span*.32,.32,1.01)),Color.WHITE])
 		# Suspended shop flag, beyond head height.
 		if face == 0 and p.length()<63. and typ%2==0:
 			continue
@@ -221,6 +223,10 @@ func finish(city) -> void:
 	var grove := preload("res://shooter/grove.gd").new().build()
 	var leaves := ShaderMaterial.new()
 	leaves.shader = preload("res://shooter/leaves.gdshader")
+	var shrub := preload("res://shooter/grove.gd").new().build_shrub()
+	for list in shrubs.values():
+		batch(list,shrub,leaves,false,false)
+	shrubs.clear()
 	for list in trees.values():
 		batch(list,grove,leaves,false,true)
 	for list in accents.values():

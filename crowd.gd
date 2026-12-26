@@ -92,6 +92,7 @@ func configure_shooter(blocks: Array[Rect2], quality: int) -> void:
 			var r := rect.grow(-1.15)
 			city_blocks.append(AABB(Vector3(r.position.x,-.1,r.position.y),Vector3(r.size.x,4.1,r.size.y)))
 		shared_material.set_shader_parameter("shooter",true)
+		shared_material.set_shader_parameter("filtered_skin",not OS.has_feature("web"))
 		var source: Image = shared_material.get_shader_parameter("walk").get_image()
 		source.convert(Image.FORMAT_RGBAH)
 		var strides := Image.create_empty(45,33*VARIANTS,false,Image.FORMAT_RGBAH)

@@ -1,26 +1,37 @@
-# DLC3 Shooter · corte del 26/12/2026
+# DLC3 Shooter ? avance verificado
 
-Trabajo detenido por pedido del usuario. Base previa `ba7c1fd` (1.047). No se publicó nada. El commit de avance es local. Quedaron fuera los archivos del usuario que ya estaban modificados o sin seguimiento al inicio.
+Se retom? b37baca con un ?nico agente. No se public? nada.
 
-## Avance guardado
+## Cambios de esta continuaci?n
 
-- `city.gd` y `shooter/district.gd` incorporan una capa visual de DLC3 separada de las rutas y las colisiones. Hay fachadas, balcones, vidrieras con profundidad, vegetación animada, cielo, iluminación, oclusores y pavimento con relieve y rugosidad. `scripts/bake_shooter.gd` genera `shooter/mineral.res`.
-- `arcade_blaster.gd`, `arcade_action.gd`, `shooter/prop.gd` y shaders reemplazan el dibujo por un arma 3D con guante y manga, retroceso, destello, luz, humo, casquillos, impactos y manchas. HUD actualizado en DLC3.
-- `people.gdshader` y `crowd.gd` conservan los 900 peatones, 20 perfiles y animación esquelética. Se trabajó en piel, ojos, pelo, tela, articulaciones, reacciones, interpolación de poses, visibilidad y muestreo de rutas lejanas.
-- `graphics.gd` y `graphics_options.gd` incorporan Ultra (F2, tecla 4). En DLC3 Forward+ agrega SSIL, SSR y niebla volumétrica. Se modificó la carga diferida web en `scripts/split_pck.mjs`.
-- El agente independiente `revisor` completó dos revisiones de solo lectura. Confirmó mejoras visibles y detectó luz de boca desplazada, metal quemado, contador recortado, vincha sobre ojos y carteles tapados. Se hicieron correcciones y falta su revisión final.
+- Corregida animaci?n WebGL mediante el m?todo de matrices compatible. La interpolaci?n filtrada queda para Windows.
+- Jardineras con hojas y movimiento natural, malla espec?fica compartida de 224 tri?ngulos en lugar de un ?rbol completo por maceta.
+- Gotas m?s alargadas y de menor di?metro, con mayor definici?n. Se mantienen cantidad, persistencia y l?mites de manchas.
+- Prueba de perfiles ampliada para incluir Ultra.
+- Conservados los 900 peatones, los 20 perfiles, modelos MakeHuman, atributos y mec?nicas.
 
-## Evidencia local
+## Verificaci?n y compilaciones locales
 
-Conservar `.godot/shoot/` sin limpiar la caché. Es un directorio ignorado por Git en esta máquina. Incluye `run.py` (lanza Godot en escritorio Win32 aislado con audio Dummy), `base/`, `next/`, ejecutables de medición, registros, PNG y CSV. El banco de pruebas versionado es `tests/bench_shooter.gd`. Las copias de ensayo usan semilla 1020. Los ejecutables de medición arrancan en el banco de pruebas y no son entregables.
+Pruebas headless con audio Dummy aprobadas de DLC3, reacciones (200 ca?das), navegaci?n, gr?ficos incluidos los cuatro perfiles, DLC/DLC2 y controles. Chromium headless comprob? carga diferida, escena y renderizado de DLC3 en escritorio y emulaci?n t?ctil, incluido disparo autom?tico. Capturas web-False.png y web-True.png en .godot/shoot. Aviso del motor sobre culling no disponible en Web, sin error de script registrado.
 
-- RX 6600, Ryzen 7 5800X, Godot 4.7.2 Windows release Vulkan Forward+, 1920 × 1080 nativos sin VSync. `preHD/` y `preWarm/` tienen las cuatro vistas originales y 1000 cuadros por tramo (0, 3, 1) tras 180 de calentamiento. Hubo una pausa de 1,214 s en preHD, conservar ambas corridas. Descartar pre1 por resolución incorrecta.
-- `city/`, `prop/` y `second/` son etapas intermedias. `second/` midió 520 cuadros por tramo antes de los últimos cambios. `ultra/view0.png` a `view5.png` muestran el último estado, incluidos disparo y efectos. Ultra no tiene medición final de FPS.
-- La última ejecución de `tests/dlc3.gd` en headless dio OK. Se exportó y preparó una Web preliminar en `.godot/shoot/preview/` con metadatos de la base. Todavía no se ejecutó en navegador. No hay exportación final de Windows.
+Windows y Web compilados localmente en .godot/shoot/release/JugarCazando.exe y .godot/shoot/preview/index.html. La Web necesita servidor HTTP. No publicar sin autorizaci?n. Los bancos base.exe y next.exe son herramientas de medici?n, no el juego entregable.
 
-## Punto exacto para retomar
+## Rendimiento
 
-1. Empezar probando la Web preliminar por HTTP local en Chromium sin ventana y silenciado, en escritorio y emulación táctil. Revisar consola, WebGL, carga diferida del distrito, texturas de poses RGBAH, perfiles, disparo, pausa y regreso al menú. Verificar si la cámara o el arma se recortan en móvil.
-2. Revisar la última optimización de `crowd.gd` (tiempo diferido, tangentes, culling y sombras), transiciones y caídas. Completar detalle de jardineras, guante y cara, confirmar persistencia y aspecto de sangre, destello y casquillos. Comprobar que los cambios compartidos no alteren el juego base ni otros DLC. Correr regresiones de gráficos, rutas, reacciones, controles y modos en segundo plano.
-3. Para medir el último Alto usar `python .godot/shoot/run.py finalAlto 2 1000` desde la raíz en esta máquina. Repetir en caliente. Comparar con preWarm y preHD, mismas vistas y condiciones. Calcular FPS por tiempo total, 1 % low por media del 1 % de cuadros más lentos, CPU/GPU, draw calls, VRAM y pico RSS. Aún no está acreditado el objetivo de 120 FPS estables. Pedir revisión independiente final y corregir lo necesario.
-4. Regenerar `build_info.json` mediante `python scripts/stamp_version.py` con el commit correspondiente. Exportar Windows y Web desde el proyecto real a destinos locales separados de docs, preparar la Web con `node scripts/prepare_web.mjs <directorio>`, validar ambas y entregar comparativas e informe. No publicar sin autorización.
+RX 6600 y Ryzen 7 5800X, Forward+, 1920 ? 1080 nativos, VSync desactivado, 900 peatones. Mil cuadros medidos por vista despu?s de 180 cuadros de calentamiento. Semilla de rutas 1020 en copias de ensayo. CSV y PNG sin modificar permanecen en .godot/shoot/preWarm y .godot/shoot/optimized.
+
+| Vista | FPS antes / despu?s | 1 % low antes / despu?s | GPU ms antes / despu?s | Draw calls antes / despu?s |
+| --- | --- | --- | --- | --- |
+| Inicio (0) | 111,6 / 142,9 | 61,5 / 82,4 | 8,60 / 6,67 | 631 / 401 |
+| Cruce (3) | 62,4 / 116,1 | 44,7 / 68,1 | 15,72 / 8,29 | 619 / 372 |
+| Disparo (1) | 55,8 / 136,3 | 40,0 / 79,2 | 17,59 / 7,02 | 706 / 346 |
+
+FPS calculado sobre tiempo total. El 1 % low es la inversa de la media de los diez cuadros m?s lentos. El motor inform? alrededor de 660 MiB de memoria de v?deo despu?s. Pico RSS de la corrida optimized de 942,7 MiB. El RSS y el rendimiento fluct?an entre corridas. Conservar las corridas previas, incluida preHD con pausa de 1,214 s. final y finalWarm incluyeron comprobaciones concurrentes durante parte del trabajo y no se usan como resultado principal.
+
+## Pendientes reales
+
+- No se alcanzaron 120 FPS estables en todas las vistas ni en los 1 % lows. Queda optimizar el cruce y la entrega de cuadros sin reducir poblaci?n, resoluci?n ni calidad.
+- Ultra se ejecut? y captur? correctamente, pero es sensiblemente m?s costoso. La medici?n ultraWarm previa a la malla definitiva de jardineras no describe el rendimiento final.
+- Falta prueba en tel?fonos f?sicos y sesiones de larga duraci?n. La emulaci?n t?ctil comprueba funcionamiento, no rendimiento de un tel?fono.
+- No se reemplaz? la topolog?a base MakeHuman por modelos nuevos ni se implement? un ragdoll esquel?tico completo. Permanecen las mejoras de shader, proporciones, materiales, marcha y ca?das ya implementadas.
+- Conservar .godot/shoot y sus copias base/next al retomar. El banco reproducible est? en tests/bench_shooter.gd y el lanzador aislado local en .godot/shoot/run.py.

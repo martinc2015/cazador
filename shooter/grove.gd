@@ -3,6 +3,25 @@ extends RefCounted
 var rng := RandomNumberGenerator.new()
 var st := SurfaceTool.new()
 
+func build_shrub() -> ArrayMesh:
+	rng.seed = 715
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 112:
+		var angle := i*2.4
+		var radius := sqrt(float(i)/112.)*1.45
+		var base := Vector3(cos(angle)*radius,2.9+rng.randf_range(-.38,.55),sin(angle)*radius*.7)
+		var tip := base+Vector3(cos(angle)*.43,.18,sin(angle)*.43)
+		var wing := Vector3(-sin(angle),.14,cos(angle))*.17
+		var n := Vector3(cos(angle)*.4,1.,sin(angle)*.4).normalized()
+		var col := Color.from_hsv(.20+rng.randf()*.07,.65,.38+rng.randf()*.22).srgb_to_linear()
+		vertex(base,n,col*.76)
+		vertex(base+(tip-base)*.5+wing,n,col)
+		vertex(tip,n,col*1.2,1.)
+		vertex(base,n,col*.76)
+		vertex(base+(tip-base)*.5-wing,n,col)
+		vertex(tip,n,col*1.2,1.)
+	return st.commit()
+
 func vertex(p: Vector3, n: Vector3, c: Color, tip := 0.) -> void:
 	st.set_color(c)
 	st.set_uv(Vector2(0,tip))

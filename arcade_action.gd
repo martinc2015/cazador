@@ -54,9 +54,9 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	red_mat.metallic = 0.0
 	red_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	red_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	drop_mesh.radius = 0.046
-	drop_mesh.height = 0.12
-	drop_mesh.radial_segments = 5
+	drop_mesh.radius = 0.026
+	drop_mesh.height = 0.16
+	drop_mesh.radial_segments = 8
 	drop_mesh.rings = 2
 	mist_shader.shader = preload("res://shooter/smoke.gdshader")
 	mist_shader.set_shader_parameter("grain",load("res://shooter/mineral.res"))

@@ -28,7 +28,7 @@ func run() -> void:
 	ok = ok and graphics.save_level() == OK
 	graphics.section = "windows"
 	ok = ok and graphics.read_level() == graphics.desktop_start
-	for level in 3:
+	for level in 4:
 		press(KEY_F2)
 		press(KEY_1 + level)
 		await process_frame
@@ -37,7 +37,7 @@ func run() -> void:
 		ok = ok and crowd.walkers.size() == 900 and crowd.batches.size() == 60
 		ok = ok and crowd.lod_distances == graphics.WINDOWS[level][7]
 		ok = ok and city.sun.directional_shadow_max_distance == graphics.WINDOWS[level][1]
-		ok = ok and city.environment.ssao_enabled == (level == 2 and RenderingServer.get_current_rendering_method() == "forward_plus")
+		ok = ok and city.environment.ssao_enabled == (level >= 2 and RenderingServer.get_current_rendering_method() == "forward_plus")
 		ok = ok and crowd.shared_material.get_shader_parameter("mip_bias") == graphics.WINDOWS[level][6]
 		ok = ok and city.lamps[0].visible == (level > 0)
 		press(KEY_F2)

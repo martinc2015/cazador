@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform bool fine_detail = false;
 uniform bool shooter = false;
+uniform bool filtered_skin = false;
 uniform bool portrait = false;
 uniform float walk_time = -1.;
 uniform vec2 fade_range;
@@ -127,7 +128,7 @@ void vertex(){
 		VERTEX.z-=ends*(.008+.006*abs(sin(gait_phase*2.))*move_amount);
 	}
 	mat4 m;
-	if(shooter){
+	if(filtered_skin){
 		float y=(style*33.+phase+.5)/660.;
 		m=filtered_pose(bones.x,y);
 		if(blend<1.) m=m*blend+filtered_pose(bones.y,y)*(1.-blend);

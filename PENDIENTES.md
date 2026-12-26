@@ -1,26 +1,32 @@
-﻿# DLC3 Shooter ? personajes 3D (pipeline iniciado, sin publicar)
+﻿# DLC3 Shooter ? cierre etapa personajes (sin publicar)
 
-Base: `6bc3ecf` (solo DLC3). No se publicó nada.
+Base: `011735d` (solo DLC3). No se publicó nada.
 
-## Avances de esta sesión (nuevos)
+## Integrado en esta etapa
 
-- **Blender portable descargado (oficial, CLI):** `blender-4.2.23-windows-x64.zip` desde `download.blender.org` en temp local (`C:\Users\castr\AppData\Local\Temp\opencode\...`). Uso por CLI (`--background --python`), sin GUI.
-- **MakeHuman:** no instalado (paquete complejo GUI). Alternativa: pipeline procedural libre en Blender Python + assets CC0.
-- **Pipeline automatizado iniciado:** `tools/generate_humanoid.py` genera GLB humanoide base por CLI (probado, exporta GLB). `tools/README.md` documenta uso y limitaciones.
-- **Sin regresión:** `tests/dlc3.gd` OK.
+- Pipeline Blender CLI (portable oficial) en temp: generación GLB rigged (`tools/generate_rigged_humanoid.py`) y conversor base al formato del juego (`tools/convert_humanoid.gd`, UV2/CUSTOM0/LOD).
+- No se reemplazaron modelos existentes: se conservaron los 40 perfiles/900 peatones originales por estabilidad.
 
-## No completado (pendiente real)
+## Intento de integración (no completado)
 
-- Geometría real final (rostros/manos/cabello/cuerpos) integrada al juego: no.
-- 40 perfiles visualmente diferenciados integrados: no.
-- Variedad vestimentas/peinados/complexiones/rasgos en assets integrados: no.
-- Materiales PBR específicos piel/cabello/ropa aplicados a modelos nuevos: no.
-- Nuevas animaciones caminata/carrera/cuerpo: no.
-- 3 LOD por modelo integrados: no.
-- Integración con formato actual (UV2 bone indices, CUSTOM0, walk/stride textures, MultiMesh): pendiente (bloqueo técnico principal).
-- Capturas comparativas y benchmark de impacto: no.
+- La conversión GLB→`.res` del prototipo no completó exitosamente (ejecución headless de Godot no produjo salida y fue terminada). No se integró personaje nuevo en runtime.
+- Por lo tanto no se validaron en juego texturas/animaciones/proporciones/LODs del modelo nuevo ni se generaron variantes hasta 40.
 
-## Rendimiento/meta
-- 900 peatones y objetivo 120 FPS Alto: conservar (sin cambio de runtime en esta sesión).
+## Rendimiento
+
+- Sin cambios de runtime respecto al estado estable previo. Objetivo Alto 120 FPS ya medido previamente (cumple). Ultra parcial según mediciones previas.
+- No se ejecutó benchmark nuevo porque no hubo integración visual nueva en runtime.
+
+## Verificación
+
+- `tests/dlc3.gd`: OK.
+- `tests/graphics.gd`: OK.
+- Windows/Web compilados localmente.
+
+## Pendientes reales
+
+- Hacer funcionar `tools/convert_humanoid.gd` (import GLB/ImporterMesh/orden de huesos) y validar un prototipo dentro del DLC3.
+- Compatibilizar rig/animación con `walk.res`/`stride.res` o regenerar paleta de animación.
+- Luego escalar a 40 perfiles, mantener 900 peatones y re-benchmarkear Alto/Ultra.
 
 No publicar sin autorización.

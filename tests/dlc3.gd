@@ -24,6 +24,15 @@ func run() -> void:
 	var action := city.get_node("Accion")
 	var crowd := city.get_node("Peatones")
 	var player := city.get_node("Explorador")
+	check(crowd.walkers.size() == 900 and crowd.batches.size() == 60,"900 peatones, 20 perfiles, 3 LOD")
+	check(crowd.dlc3_models,"Piloto MakeHuman habilitado en DLC3")
+	for level in 3:
+		check(crowd.batches[level*20].mesh.resource_path.begins_with("res://shooter/people/"),"Piloto cargado en los tres LOD")
+		for style in range(1,20):
+			check(crowd.batches[level*20+style].mesh.resource_path == crowd.mesh_asset(style,level),"Otros 19 perfiles conservados")
+	crowd.dlc3_models = false
+	check(crowd.active_mesh_asset(0,0) == crowd.mesh_asset(0,0),"Fallback al modelo original fuera de DLC3")
+	crowd.dlc3_models = true
 	check(city.game_mode == "dlc3" and not city.has_node("Deteccion") and not city.has_node("Quesitos"),"Modo separado")
 	check(root.title == "DLC3 · Acción","Título")
 	current_scene.get_node("Musica").stop()

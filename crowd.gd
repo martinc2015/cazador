@@ -479,6 +479,8 @@ func _route_for(serial: int) -> Dictionary:
 	return route
 
 var route_seed := -1
+## DLC3 pilot only. Other modes retain their original 20 MakeHuman meshes.
+var dlc3_models := false
 
 func setup(target: Node3D, count: int = PEDESTRIAN_COUNT) -> void:
 	if not walkers.is_empty():
@@ -510,7 +512,7 @@ func setup(target: Node3D, count: int = PEDESTRIAN_COUNT) -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
-		var source := mesh_asset(style,level)
+		var source := active_mesh_asset(style,level)
 		mm.mesh = load(source) as ArrayMesh
 		mm.instance_count = slots[style]
 		mm.visible_instance_count = 0
@@ -988,6 +990,13 @@ func _fall_pose(npc: Dictionary, t: float) -> Transform3D:
 
 static func mesh_asset(style: int, level: int) -> String:
 	return "res://assets/peatones/humano_%02d_%s.res" % [style,["cerca","medio","lejos"][level]]
+
+func active_mesh_asset(style: int, level: int) -> String:
+	if dlc3_models and style == 0:
+		var pilot := "res://shooter/people/humano_00_%s.res" % [ ["cerca","medio","lejos"][level] ]
+		if ResourceLoader.exists(pilot):
+			return pilot
+	return mesh_asset(style,level)
 
 func _look(style: int) -> Dictionary:
 	return {"garment":GARMENTS[style],"age":AGES[style],"adult":true,

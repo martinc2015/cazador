@@ -68,7 +68,8 @@ def main():
         parts.append(add_sphere('knee',0.052,(side*hipw*0.5,0,h*0.42)))
         parts.append(add_sphere('ankle',0.038,(side*hipw*0.5,0,h*0.05)))
         parts.append(add_sphere('foot',0.045,(side*hipw*0.5,-0.04,0.03),(0.8,1.8,0.6), seg=10, ring=6))
-    body=join(parts,'Human')
+    # Diagnostic geometry only: its rig needs a new/retargeted walk palette.
+    body=join(parts,'Human_cerca')
     # smooth
     bpy.ops.object.select_all(action='DESELECT')
     body.select_set(True); bpy.context.view_layer.objects.active=body
@@ -122,7 +123,17 @@ def main():
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.uv.smart_project()
         bpy.ops.object.mode_set(mode='OBJECT')
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    # Edge-collapse LODs, never triangle dropping (which leaves holes).
+    for suffix, ratio in [('medio', 0.17), ('lejos', 0.032)]:
+        lod = body.copy()
+        lod.data = body.data.copy()
+        lod.name = 'Human_' + suffix
+        bpy.context.collection.objects.link(lod)
+        bpy.context.view_layer.objects.active = lod
+        decimate = lod.modifiers.new('LOD', 'DECIMATE')
+        decimate.ratio = ratio
+        bpy.ops.object.modifier_apply(modifier=decimate.name)
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=args.out, export_format='GLB', export_skins=True, export_yup=True)
     print('EXPORTED', args.out)
 

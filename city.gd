@@ -101,6 +101,7 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://crowd.gd"):
 		var people = load("res://crowd.gd").new()
 		people.name = "Peatones"
+		people.dlc3_models = game_mode == "dlc3"
 		people.navigation = pedestrian_paths
 		people.sight_range = Arcade.RANGE + 1.0 if game_mode == "dlc3" else (Detection.DLC_DISTANCE + 1.0 if tomboy_mode or game_mode == "dlc2" else people.SIGHT_RANGE)
 		add_child(people)

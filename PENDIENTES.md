@@ -1,4 +1,45 @@
-﻿# DLC3 Shooter — Informe de traspaso (cacec88, local, sin publicar)
+# DLC3 — Estado actual sobre `58bb40b` (26/12/2026, local, sin publicar)
+
+Esta sección reemplaza los estados y próximos pasos del traspaso anterior que figura debajo. Se reutilizaron los intermedios MakeHuman de `C:/tmp`; no se descargaron ni regeneraron los veinte perfiles.
+
+## Completado en esta continuación
+
+- **GLB → `.res` resuelto** en `tools/convert_humanoid.gd` + `tools/humanoid_converter.gd`: descarta texturas durante la importación (el juego usa atlas), registra cada etapa, genera la escena para obtener `ArrayMesh` y `Skin`, crea la carpeta destino y comprueba errores de guardado. El GLB MakeHuman y el diagnóstico Blender terminaron y escribieron los tres `.res`.
+- **Huesos por nombre, no por orden**: toma los binds reales del `Skin` y el `Skeleton3D`; acepta el orden distinto exportado por Blender. Ordena todas las influencias y normaliza las dos dominantes. Valida nombres, streams, índices, pesos, transform local y valores finitos. No retargetea pivotes ni garantiza compatibilidad de un rig arbitrario con `walk.res`.
+- **LOD reales**: exige tres mallas `*_cerca`, `*_medio`, `*_lejos` con conteos decrecientes. Se eliminó la eliminación de triángulos por stride. El diagnóstico Blender ahora crea LOD con Decimate; no se usa en runtime.
+- **Piloto MakeHuman mejorado, perfil 0**: `tools/pack_makehuman_glb.py` empaqueta los intermedios CC0 existentes, sus índices Meshoptimizer y el parpadeo como morph `blink`. Recalcula normales ponderadas por ángulo, manteniendo geometría, atlas, telas y pivotes. La conversión conserva CUSTOM0 y UV2 del shader.
+- **Integración solo en DLC3**: `city.gd` activa `crowd.dlc3_models`; `crowd.gd` carga `shooter/people/humano_00_*.res` y dispone de fallback si falta el recurso. Los otros 19 perfiles y los modelos de los demás modos quedan conservados. No se amplió a 40 perfiles.
+- **Animaciones conservadas y comprobadas**: parpadeo relativo coincide dentro de 0,01 mm; CPU skinning comparado en los 32 frames de `walk.res` para los tres LOD. Máximo desplazamiento respecto al original: **0,543906 mm**, por una unidad de cuantización de peso en algunos vértices (se evita el round-trip Color8 legado). No se creó una marcha nueva ni paleta para el prototipo procedural.
+- **900 peatones / 20 perfiles / 60 MultiMesh conservados**. Perfil 0: **18.328 / 3.565 / 823 vértices**, **31.098 / 5.199 / 979 triángulos**; mismos presupuestos que el original. Los tres recursos suman 750.790 bytes, frente a 763.253 del original. Shader y simulación por personaje sin cambios.
+
+## Verificado en esta continuación
+
+Todas las ejecuciones fueron sin ventana visible y sin sonido; no se controló el escritorio.
+
+- `tests/humanoid_conversion.gd`: OK. Fixture de esqueleto invertido y pesos sin ordenar; rechazo de hueso desconocido; geometría, winding, UV, materiales, atributos, blink y 32 poses del piloto. 20.477 normales revisadas entre los tres LOD.
+- `tests/dlc3.gd`: OK, incluyendo carga real de los tres recursos del piloto, 900 peatones, 60 lotes, otros 19 perfiles intactos y fallback fuera de DLC3.
+- `tests/graphics.gd`: OK, cuatro niveles, clasificación GPU y escala móvil.
+- Exportaciones **Windows y Web**: OK, locales en `.godot/dlc3-conversion/windows/` y `web/`; logs verifican los tres nuevos `.res` incluidos. No se publicaron. Mecanismo de versiones/fecha/autor sin cambios.
+- **Web runtime**: `tests/web_dlc3_smoke.py` llegó desde el menú hasta DLC3, `ciudad_lista`, con captura `.godot/dlc3-conversion/web-dlc3.png`. Chromium headless, 1280×720, SwiftShader, audio silenciado, servidor solo en loopback y cerrado al terminar. Sin excepciones JS ni errores GDScript observados. Advertencia conocida del motor: `Occlusion culling is disabled at build-time` (con su línea de stack); no se confundió con un error de aplicación.
+- Blender 4.2.23 background: generó el GLB diagnóstico y el conversor escribió sus tres LOD con mapeo de huesos no identidad. Blender reporta warnings de malla/modificador en este prototipo experimental; no promover a producción sin resolverlos.
+- Logs y artefactos de prueba: `.godot/dlc3-conversion/` (ignorados por Git).
+
+**Sin verificar:** FPS/GPU real después del piloto, revisión visual comparativa cercana de cara/manos/ciclo de marcha y ejecución renderizada de Windows. Los benchmarks históricos de RX 6600 no son mediciones de esta revisión. Los presupuestos geométricos y lotes se conservaron; eso no reemplaza un benchmark. No se abrió el juego visible.
+
+## Próximos pendientes, en orden
+
+1. Revisar visualmente el perfil 0 en distancias cerca/medio/lejos y durante parpadeo, marcha y caídas, con comparación fija contra el original. La captura web actual es un smoke del distrito, no una galería comparativa de detalle.
+2. Medir Alto/Ultra con GPU real y las condiciones históricas (900, 1080p, seed 1020, warmup 60 / samples 120) antes de extender el piloto. Respetar la instrucción de no interferir con el escritorio; no usar resultados SwiftShader como FPS de Windows.
+3. Si la revisión y el benchmark lo validan, aplicar el empaquetado/conversión a más perfiles MakeHuman. Mantener atributos y 20 perfiles hasta validar cada ampliación; 40 continúa pospuesto.
+4. Si se retoma el rig procedural Blender: corregir warnings, anatomía/ropa/UV y bakear o retargetear marcha con sus propios pivotes. Los nombres correctos por sí solos no habilitan usar `walk.res` existente.
+5. Pendientes gráficos previos conservados: Ultra en cruce/disparo; A/B MSAA 4x / SSR / volumétrica con medición. Integrar los mapas de paredes solo tras revisión de materiales.
+6. Publicación deshabilitada por pedido del usuario. No hacer push a `main` (despliega automáticamente). Los cambios ajenos de audio, imágenes, web y UIDs preexistentes se conservaron.
+
+Reproducción del piloto y condiciones del conversor: `shooter/people/README.md`.
+
+---
+
+## Historial: informe de traspaso anterior (cacec88)
 
 Revisión final de los cambios acumulados sobre DLC3 (commits locales `519e172`..`cacec88`, base previa `a91e7da`). No se hizo push (ver “Git / publicación”).
 

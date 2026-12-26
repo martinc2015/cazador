@@ -36,6 +36,7 @@ var impacts: Array[CPUParticles3D] = []
 var spark_mesh := BoxMesh.new()
 var mist_shader := ShaderMaterial.new()
 var muzzle_light_t := 0.0
+var _fx_warmed := false
 
 func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	player = p
@@ -85,6 +86,46 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	player.state_changed.connect(_control_changed)
 	_control_changed(player.locked)
 
+func _prewarm_fx() -> void:
+	# Warm shaders/material paths without leaving pool entries that tests count.
+	if detail <= 0:
+		return
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.one_shot = true
+	p.amount = 1
+	p.mesh = drop_mesh
+	p.material_override = red_mat
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crowd.add_child(p)
+	p.restart()
+	p.emitting = true
+	var m := CPUParticles3D.new()
+	m.emitting = false
+	m.one_shot = true
+	m.amount = 1
+	var q := QuadMesh.new()
+	q.size = Vector2(.41,.41)
+	m.mesh = q
+	m.material_override = mist_shader
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crowd.add_child(m)
+	m.restart()
+	m.emitting = true
+	var s := CPUParticles3D.new()
+	s.emitting = false
+	s.one_shot = true
+	s.amount = 1
+	s.mesh = spark_mesh
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	crowd.add_child(s)
+	s.restart()
+	s.emitting = true
+	await get_tree().process_frame
+	if is_instance_valid(p): p.queue_free()
+	if is_instance_valid(m): m.queue_free()
+	if is_instance_valid(s): s.queue_free()
+
 static func detail_for(touch: bool, level: int, economy: bool) -> int:
 	if touch:
 		return 0 if economy or level == 0 else 1
@@ -120,6 +161,9 @@ func _control_changed(value: bool) -> void:
 	blaster.reset()
 	if is_instance_valid(overlay):
 		overlay.queue_redraw()
+	if value and not _fx_warmed:
+		_fx_warmed = true
+		_prewarm_fx()
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player) or not player.locked or player.options_open:

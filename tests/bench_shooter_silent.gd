@@ -1,14 +1,20 @@
 ﻿extends SceneTree
-## Benchmark DLC3 sin foco/ventana visible. Uso:
-## Godot --path . --rendering-driver vulkan -- --output DIR --quality 2 --samples 600
-## Intenta no robar foco (minimizada/sin foco). Si el SO/driver fuerza ventana, documentar.
+## Benchmark DLC3 sin foco/ventana visible. GPU real (no headless).
+## Uso:
+##   Godot_console.exe --path . -- --script res://tests/bench_shooter_silent.gd --output DIR --quality 2 --samples 600 --warmup 180
 func _initialize() -> void:
 	call_deferred("run")
 
+var _logf: FileAccess = null
+func _log(msg: String) -> void:
+	print(msg)
+	if _logf:
+		_logf.store_line(msg)
+		_logf.flush()
+
 func _no_focus_window() -> void:
 	var ds := DisplayServer
-	# Best effort: no focus and offscreen so it renders without stealing focus.
-	# Do NOT minimize: minimized windows can throttle rendering and distort results.
+	# No minimizar: puede distorsionar render/throttling. Offscreen + no focus.
 	if ds.has_method("window_set_flag"):
 		ds.window_set_flag(ds.WINDOW_FLAG_NO_FOCUS, true)
 		ds.window_set_flag(ds.WINDOW_FLAG_BORDERLESS, true)
@@ -25,16 +31,17 @@ func _parse_args() -> Dictionary:
 	var i := 0
 	while i < args.size():
 		var a := str(args[i])
-		if a == "--output" and i + 1 < args.size():
-			out.output = args[i+1]; i += 2; continue
-		if a == "--quality" and i + 1 < args.size():
-			out.quality = int(args[i+1]); i += 2; continue
-		if a == "--samples" and i + 1 < args.size():
-			out.samples = int(args[i+1]); i += 2; continue
-		if a == "--warmup" and i + 1 < args.size():
-			out.warmup = int(args[i+1]); i += 2; continue
-		if a == "--seed" and i + 1 < args.size():
-			out.seed = int(args[i+1]); i += 2; continue
+		match a:
+			"--output":
+				if i + 1 < args.size(): out.output = args[i+1]; i += 2; continue
+			"--quality":
+				if i + 1 < args.size(): out.quality = int(args[i+1]); i += 2; continue
+			"--samples":
+				if i + 1 < args.size(): out.samples = int(args[i+1]); i += 2; continue
+			"--warmup":
+				if i + 1 < args.size(): out.warmup = int(args[i+1]); i += 2; continue
+			"--seed":
+				if i + 1 < args.size(): out.seed = int(args[i+1]); i += 2; continue
 		i += 1
 	return out
 
@@ -46,13 +53,26 @@ func _percentile(values: Array, p: float) -> float:
 	var idx := int(clampf(round((sorted.size()-1)*p),0,sorted.size()-1))
 	return float(sorted[idx])
 
+func _save_csv(path: String, rows: Array) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if not f:
+		return
+	f.store_line("view,avg_fps,p1_fps,avg_ms,p95_ms,p99_ms,draw_calls,primitives,gpu_ms_avg,cpu_ms_avg,static_mem_mb,vram_mb,objects")
+	for r in rows:
+		f.store_line(r)
+	f.close()
+
 func run() -> void:
 	var cfg := _parse_args()
 	var output := str(cfg.output)
 	if output == "":
-		push_error("Falta --output")
+		printerr("Falta --output")
 		quit(1)
 		return
+	DirAccess.make_dir_recursive_absolute(output)
+	_logf = FileAccess.open(output.path_join("bench.log"), FileAccess.WRITE)
+	_log("START " + str(Time.get_datetime_string_from_system()))
+	_log("args=" + str(cfg))
 	_no_focus_window()
 	Engine.max_fps = 0
 	root.size = Vector2i(1920, 1080)
@@ -60,11 +80,14 @@ func run() -> void:
 	await process_frame
 	var rid := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(rid,true)
+	_log("renderer=" + str(RenderingServer.get_video_adapter_name()) + " | " + str(RenderingServer.get_current_rendering_method()))
+	_log("viewport=" + str(root.size) + " scale=" + str(root.scaling_3d_scale))
 	var city = load("res://city.tscn").instantiate()
 	city.game_mode = "dlc3"
 	city.graphics.desktop_start = int(cfg.quality)
 	city.graphics.config_path = "user://test-shooter-no-config.cfg"
 	root.add_child(city)
+	_log("scene_added")
 	city.graphics.desktop_auto = false
 	city.apply_quality(int(cfg.quality))
 	var player = city.player
@@ -72,10 +95,10 @@ func run() -> void:
 	player.set_process_input(false)
 	player._set_locked_state(true)
 	var crowd = city.get_node("Peatones")
-	var action = city.get_node("Accion")
+	var action = city.get_node_or_null("Accion")
 	crowd.set_physics_process(false)
 	crowd.set_process(false)
-	print("BENCH ", RenderingServer.get_video_adapter_name(), " | ", RenderingServer.get_current_rendering_method(), " | ", root.size, " | scale ", root.scaling_3d_scale, " | level ", city.graphics.level, " | walkers ", crowd.walkers.size())
+	_log("level=" + str(city.graphics.level) + " walkers=" + str(crowd.walkers.size()))
 	var views := [
 		["inicio", Vector3(7.7,.146,21), .26, -.015],
 		["cruce", Vector3(2,0,6.2), -.34, .085],
@@ -85,10 +108,11 @@ func run() -> void:
 	for i in 30:
 		crowd._physics_process(1./60.)
 		crowd.walk_time += 1./60.
-	DirAccess.make_dir_recursive_absolute(output)
-	var csv := "view,avg_fps,p1_fps,avg_ms,p95_ms,p99_ms,draw_calls,primitives,gpu_ms\n"
+	var rows: Array = []
+	var csv_path := output.path_join("bench.csv")
 	for i in views.size():
 		var v = views[i]
+		_log("VIEW_START " + str(v[0]))
 		player.position = v[1]
 		player.rotation.y = v[2]
 		player.head.rotation.x = v[3]
@@ -97,20 +121,25 @@ func run() -> void:
 			crowd.walk_time += 1./60.
 			crowd._process(1./60.)
 			await process_frame
-		# sample
 		var frame_ms: Array = []
 		var gpu_ms: Array = []
+		var cpu_ms: Array = []
 		var draw_calls := 0
 		var primitives := 0
 		for s in int(cfg.samples):
 			crowd._physics_process(1./60.)
 			crowd.walk_time += 1./60.
-			var t0 := Time.get_ticks_usec()
+			if str(v[0]) == "disparo" and action and s % 8 == 0:
+				action._burst(player.global_position - player.camera.global_transform.basis.z * 2.0, false)
+			var cpu0 := Time.get_ticks_usec()
 			crowd._process(1./60.)
+			var cpu1 := Time.get_ticks_usec()
+			var t0 := Time.get_ticks_usec()
 			await process_frame
 			var t1 := Time.get_ticks_usec()
 			frame_ms.append(float(t1-t0)/1000.0)
-			gpu_ms.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+			cpu_ms.append(float(cpu1-cpu0)/1000.0)
+			gpu_ms.append(float(RenderingServer.viewport_get_measured_render_time_gpu(rid)))
 			if s == int(cfg.samples)-1:
 				draw_calls = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 				primitives = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
@@ -128,16 +157,22 @@ func run() -> void:
 		var gpu_avg := 0.0
 		for g in gpu_ms: gpu_avg += float(g)
 		gpu_avg /= maxf(1.0, float(gpu_ms.size()))
-		var line := "%s,%.2f,%.2f,%.3f,%.3f,%.3f,%d,%d,%.3f" % [v[0],avg_fps,p1_fps,avg_ms,p95,p99,draw_calls,primitives,gpu_avg]
-		print(line)
-		csv += line + "\n"
+		var cpu_avg := 0.0
+		for c in cpu_ms: cpu_avg += float(c)
+		cpu_avg /= maxf(1.0, float(cpu_ms.size()))
+		var static_mem_mb := float(Performance.get_monitor(Performance.MEMORY_STATIC)) / 1048576.0
+		var vram_mb := float(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)) / 1048576.0
+		var objects := int(Performance.get_monitor(Performance.OBJECT_COUNT))
+		var line := "%s,%.2f,%.2f,%.3f,%.3f,%.3f,%d,%d,%.3f,%.3f,%.2f,%.2f,%d" % [v[0],avg_fps,p1_fps,avg_ms,p95,p99,draw_calls,primitives,gpu_avg,cpu_avg,static_mem_mb,vram_mb,objects]
+		_log("RESULT " + line)
+		rows.append(line)
+		_save_csv(csv_path, rows)
 		await RenderingServer.frame_post_draw
 		var img := root.get_texture().get_image()
 		if img:
 			img.save_png(output.path_join("view_%s.png" % v[0]))
-	var f := FileAccess.open(output.path_join("bench.csv"), FileAccess.WRITE)
-	if f:
-		f.store_string(csv)
-		f.close()
-	print("BENCH_CSV=", output.path_join("bench.csv"))
+	_log("BENCH_CSV=" + csv_path)
+	_log("DONE")
+	if _logf:
+		_logf.close()
 	quit(0)

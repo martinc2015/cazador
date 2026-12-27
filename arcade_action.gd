@@ -34,7 +34,7 @@ var mark_by_serial := {}
 var muzzle_light: OmniLight3D
 var impacts: Array[CPUParticles3D] = []
 var spark_mesh := BoxMesh.new()
-var mist_shader := ShaderMaterial.new()
+var mist_shader := StandardMaterial3D.new()
 var muzzle_light_t := 0.0
 var _fx_warmed := false
 var spare_drops: Array[CPUParticles3D] = []
@@ -66,17 +66,24 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	sound.volume_db = -7.0
 	add_child(sound)
 	red_mat.vertex_color_use_as_albedo = true
-	red_mat.albedo_color = Color("#ffffff")
-	red_mat.roughness = 0.24
-	red_mat.metallic = 0.02
+	red_mat.albedo_color = Color("#7a0d16")
+	red_mat.roughness = 0.92
+	red_mat.metallic = 0.0
+	red_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	red_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	red_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	mist_shader.vertex_color_use_as_albedo = true
+	mist_shader.albedo_color = Color("#ffffff")
+	mist_shader.roughness = 1.0
+	mist_shader.metallic = 0.0
+	mist_shader.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mist_shader.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mist_shader.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mist_shader.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	drop_mesh.radius = 0.046
 	drop_mesh.height = 0.12
 	drop_mesh.radial_segments = 8
 	drop_mesh.rings = 2
-	mist_shader.shader = preload("res://shooter/smoke.gdshader")
-	mist_shader.set_shader_parameter("grain",load("res://shooter/mineral.res"))
 	spark_mesh.size = Vector3(.010,.055,.010)
 	var spark := StandardMaterial3D.new()
 	spark.emission_enabled = true
@@ -337,7 +344,7 @@ func _burst(point: Vector3, down := false) -> void:
 		p.scale_amount_max = 1.25
 		p.particle_flag_align_y = true
 		p.color_ramp = Gradient.new()
-		p.color_ramp.colors = PackedColorArray([Color("#e00018"),Color("#71000b")])
+		p.color_ramp.colors = PackedColorArray([Color("#a1121d"),Color("#5a0a12")])
 		p.mesh = drop_mesh
 		p.material_override = red_mat
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -379,7 +386,7 @@ func _spawn_mist(point: Vector3, down := false) -> void:
 		m.scale_amount_min = 0.4
 		m.scale_amount_max = 1.1
 		m.color_ramp = Gradient.new()
-		m.color_ramp.colors = PackedColorArray([Color("#d90018e8"),Color("#71000bd0")])
+		m.color_ramp.colors = PackedColorArray([Color("#7a1820aa"),Color("#3a060b00")])
 		m.mesh = QuadMesh.new()
 		m.mesh.size = Vector2(.41,.41)
 		m.material_override = mist_shader
@@ -408,12 +415,12 @@ func _build_splatter() -> void:
 		var count := 6 if i else 36
 		var radius := (0.03 + 0.014*(i%4)) if i else 0.4
 		for j in count:
-			surface.set_color(Color("#72000b"))
+			surface.set_color(Color("#4b090f"))
 			surface.add_vertex(offset)
 			for k: int in [j,j+1]:
 				var a := TAU*k/count
 				var r := radius if i else radius*(1.0+0.18*sin(7*a)+0.11*cos(11*a))
-				surface.set_color(Color("#df0017"))
+				surface.set_color(Color("#7c121c"))
 				surface.add_vertex(offset + Vector3(cos(a),0,sin(a))*r)
 	mark_mesh = surface.commit()
 

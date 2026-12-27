@@ -71,8 +71,8 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	red_mat.metallic = 0.02
 	red_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	red_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	drop_mesh.radius = 0.018
-	drop_mesh.height = 0.22
+	drop_mesh.radius = 0.046
+	drop_mesh.height = 0.12
 	drop_mesh.radial_segments = 8
 	drop_mesh.rings = 2
 	mist_shader.shader = preload("res://shooter/smoke.gdshader")
@@ -337,7 +337,7 @@ func _burst(point: Vector3, down := false) -> void:
 		p.scale_amount_max = 1.25
 		p.particle_flag_align_y = true
 		p.color_ramp = Gradient.new()
-		p.color_ramp.colors = PackedColorArray([Color("#b01824"),Color("#5a0a12")])
+		p.color_ramp.colors = PackedColorArray([Color("#e00018"),Color("#71000b")])
 		p.mesh = drop_mesh
 		p.material_override = red_mat
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -379,7 +379,7 @@ func _spawn_mist(point: Vector3, down := false) -> void:
 		m.scale_amount_min = 0.4
 		m.scale_amount_max = 1.1
 		m.color_ramp = Gradient.new()
-		m.color_ramp.colors = PackedColorArray([Color("#8f1a22cc"),Color("#4a080d00")])
+		m.color_ramp.colors = PackedColorArray([Color("#d90018e8"),Color("#71000bd0")])
 		m.mesh = QuadMesh.new()
 		m.mesh.size = Vector2(.41,.41)
 		m.material_override = mist_shader
@@ -389,10 +389,6 @@ func _spawn_mist(point: Vector3, down := false) -> void:
 	m.visible = true
 	m.emitting = false
 	m.amount = 4 if detail == 1 else (7 if detail == 2 else 10)
-	# Keep the dense droplet silhouette; reduce overlapping translucent layers
-	# slightly in Alto to leave frame-time headroom at native 1080p.
-	if detail == 3 and graphics.level == 2:
-		m.amount = 8
 	m.global_position = point
 	m.lifetime = 0.34 if down else 0.28
 	m.initial_velocity_min = 0.25
@@ -410,14 +406,14 @@ func _build_splatter() -> void:
 		var angle := i * 2.4
 		var offset := Vector3(cos(angle),0,sin(angle)) * (0.56 + 0.19*sin(i*4.7)) if i else Vector3.ZERO
 		var count := 6 if i else 36
-		var radius := (0.012 + 0.015*(i%5)) if i else 0.4
+		var radius := (0.03 + 0.014*(i%4)) if i else 0.4
 		for j in count:
-			surface.set_color(Color("#6a0d14"))
+			surface.set_color(Color("#72000b"))
 			surface.add_vertex(offset)
 			for k: int in [j,j+1]:
 				var a := TAU*k/count
 				var r := radius if i else radius*(1.0+0.18*sin(7*a)+0.11*cos(11*a))
-				surface.set_color(Color("#a51622"))
+				surface.set_color(Color("#df0017"))
 				surface.add_vertex(offset + Vector3(cos(a),0,sin(a))*r)
 	mark_mesh = surface.commit()
 

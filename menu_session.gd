@@ -17,7 +17,7 @@ func _check_mobile_music() -> void:
 	var browser := JavaScriptBridge.get_interface("window")
 	for attempt in range(8):
 		var state: Variant = browser.call("cazandoMusic", "state")
-		if state == "playing":
+		if state == "playing" or state == "waiting":
 			return
 		if state != "loading":
 			break

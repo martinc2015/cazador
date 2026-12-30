@@ -1,8 +1,8 @@
 config_version=5
 
 [application]
-config/name="Cazando Pancitas · Ciudad 01"
-run/main_scene="res://main_menu.tscn"
+config/name="Cazador"
+run/main_scene="res://direct_start.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 
 [display]

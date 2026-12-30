@@ -17,7 +17,6 @@ func run() -> void:
 	var rid := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(rid,true)
 	var city = load("res://city.tscn").instantiate()
-	city.game_mode = "dlc3"
 	city.graphics.desktop_start = quality
 	city.graphics.config_path = "user://test-shooter-no-config.cfg"
 	root.add_child(city)

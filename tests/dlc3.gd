@@ -10,13 +10,8 @@ func check(ok: bool, detail: String) -> void:
 		push_error(detail)
 
 func run() -> void:
-	change_scene_to_file("res://main_menu.tscn")
+	change_scene_to_file("res://direct_start.tscn")
 	await scene_changed
-	await process_frame
-	var menu := current_scene
-	var dlc3: Button = menu.get_node("DLC3")
-	check(dlc3.get_global_rect().position.x > menu.get_node("DLC2").get_global_rect().end.x,"DLC3 al costado")
-	dlc3.pressed.emit()
 	await scene_changed
 	await process_frame
 	await physics_frame
@@ -32,8 +27,8 @@ func run() -> void:
 	crowd.dlc3_models = false
 	check(crowd.active_mesh_asset(0,0) == crowd.mesh_asset(0,0),"Fallback al modelo original fuera de DLC3")
 	crowd.dlc3_models = true
-	check(city.game_mode == "dlc3" and not city.has_node("Deteccion") and not city.has_node("Quesitos"),"Modo separado")
-	check(root.title == "DLC3 · Acción","Título")
+	check(city.has_node("Accion"),"Modo separado")
+	check(root.title == "Cazador","Título")
 	current_scene.get_node("Musica").stop()
 	action.set_physics_process(false)
 	player.set_physics_process(false)
@@ -73,10 +68,7 @@ func run() -> void:
 	player.touch_controls = touch
 	player.touch_mode = true
 	player.set_locked(true)
-	check(player.arcade_mode and is_equal_approx(player.walking_speed(),0.616*1.18),"Velocidad móvil DLC3 +18%")
-	player.arcade_mode = false
-	check(is_equal_approx(player.walking_speed(),0.616),"Otros modos conservan su velocidad móvil")
-	player.arcade_mode = true
+	check(is_equal_approx(player.walking_speed(),0.616*1.18),"Velocidad móvil DLC3 +18%")
 	# Auto-fire starts with no finger on the screen; camera drag stays available.
 	action._physics_process(0.01)
 	action._physics_process(0.04)
@@ -110,7 +102,7 @@ func run() -> void:
 	for i in 12:
 		action._burst(Vector3.ZERO)
 	check(action.effects.size() == 9 and action.effects.back().amount == 62 and action.blaster.detail == 3,"Alto: ráfagas y carcasa detalladas con tope")
-	check(action.mists.back().amount == 8,"Alto: transparencia acotada sin reducir gotas")
+	check(action.mists.back().amount == 10,"Alto: partículas conservadas como en el distrito de acción original")
 	action.graphics.level = 3
 	action._update_quality()
 	action._burst(Vector3.ZERO)
@@ -146,10 +138,8 @@ func run() -> void:
 	check(action.shots == shot_count+16 and action.total == score and action.hit > 0,"Impactos repetidos sin puntos duplicados")
 	check(action.mark_by_serial[npc.serial] == mark and action.marks.size() == 1 and is_equal_approx(float(mark.get_meta("volume")),2.4),"Mancha acumulada y limitada")
 	check(action.effects.size() <= action.BURST_LIMITS[action.detail],"Gotas bajo el tope gráfico")
-	city.get_node("Pausa")._return_to_menu()
-	await scene_changed
+	unload_current_scene()
 	await process_frame
-	check(root.title == ProjectSettings.get_setting("application/config/name"),"Regresa al menú")
 	await create_timer(0.15).timeout
 	print("DLC3: ", "OK" if failures == 0 else "%d fallos" % failures)
 	quit(0 if failures == 0 else 1)

@@ -6,13 +6,8 @@ rem A source checkout always opens current source, not an older EXE.
 if exist "project.godot" goto :source
 
 rem A release does not need Godot, Git, Python or imported source files.
-if exist "JugarCazando.exe" if exist "JugarCazando.pck" (
-  start "" "%CD%\JugarCazando.exe" --windowed
-  if errorlevel 1 goto :launch_failed
-  goto :done
-)
-if exist "Sano.exe" if exist "Sano.pck" (
-  start "" "%CD%\Sano.exe" --windowed
+if exist "JugarCazador.exe" if exist "JugarCazador.pck" (
+  start "" "%CD%\JugarCazador.exe" --windowed
   if errorlevel 1 goto :launch_failed
   goto :done
 )
@@ -43,7 +38,7 @@ if not errorlevel 1 if exist ".git" if exist "scripts\stamp_version.py" call :st
 
 rem Godot must import the project first on a clean checkout (also after git pull).
 rem Import is incremental: already imported resources are reused by the editor.
-set "IMPORT_LOG=%TEMP%\Cazando-import-%RANDOM%-%RANDOM%.log"
+set "IMPORT_LOG=%TEMP%\Cazador-import-%RANDOM%-%RANDOM%.log"
 echo Preparando el juego con "%GODOT%"...
 start "" /b /wait "%GODOT%" --headless --audio-driver Dummy --path "%CD%" --editor --import --quit --log-file "%IMPORT_LOG%"
 if errorlevel 1 goto :import_failed

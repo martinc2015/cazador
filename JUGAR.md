@@ -1,31 +1,20 @@
-# Cazando Pancitas · Distrito 01
+# Cazador
 
-Prototipo de exploración urbana en primera persona. Mantené la mirada en el abdomen visible de un objetivo de frente durante un segundo, a 15 metros o menos. El aro verde muestra el progreso. Si perdés la línea de visión, el aro vuelve a empezar. Cada peatón suma una sola vez por partida. La ciudad mide aproximadamente 208 × 208 m (16 manzanas); 900 peatones recorren las veredas, las calles laterales, el mercado y los pasos peatonales. Se dibujan a medida que el jugador se acerca y se desvanecen al atravesarlos.
+Juego de acción arcade en primera persona. Arranca directamente en el distrito, sin portada ni selección de modos.
 
 ## Abrirlo
 
-**Juego de Windows exportado:** extraé el ZIP completo y ejecutá `JugarCazando.exe`. Dejá `JugarCazando.pck` en la misma carpeta. No requiere instalar Godot, Python ni Git.
+**Windows exportado:** extraé el ZIP completo y ejecutá `JugarCazador.exe`. Dejá su archivo PCK en la misma carpeta.
 
-**Desde el repositorio:** ejecutá `JugarCazando.cmd`. Busca Godot 4.7.2 junto al proyecto, en el PATH y en instalaciones habituales; también acepta la variable `GODOT_EXE` con la ruta completa de un editor Godot 4. Si no encuentra el motor, muestra el diagnóstico. Antes de jugar, importa automáticamente los recursos nuevos (incluidos los que llegaron por `git pull`) y guarda un registro si falla. Genera el pie de versión desde el commit local si Python y Git están instalados. El juego arranca en ventana; no pide pantalla completa.
+**Desde el repositorio:** ejecutá `JugarCazador.cmd`. Busca Godot 4.7.2 junto al proyecto o en el PATH; acepta también `GODOT_EXE`. Importa los recursos antes de abrirlo.
 
-**Exportar nuevamente:** con el editor Godot 4.7.2 y sus plantillas de exportación instalados, seleccioná el perfil Windows. Desde una consola, después de importar el proyecto, podés ejecutar `godot --headless --path . --export-release Windows ../Sano-Windows/JugarCazando.exe`. No se debe separar el EXE de su PCK.
+**Exportar:** con Godot y las plantillas correspondientes, ejecutá `godot --headless --path . --export-release Windows ../Cazador-Windows/JugarCazador.exe`.
 
-- En la portada elegí Jugar con clic o Enter. Configuración permite elegir la calidad antes de entrar. En Windows también podés elegir Salir.
-- W, A, S, D o flechas: caminar.
-- Ratón: mirar libremente. En Windows se reactiva al volver a la ventana. Si el navegador pide autorización, hacé clic en el juego.
-- Shift: correr.
-- Esc pausa y reanuda la partida. Conserva el avance de la mirada y los puntos. En Configuración, Esc vuelve a la pantalla anterior. En la portada no hace nada. Si el navegador libera el ratón, un clic vuelve a capturarlo.
-- Desde la pausa podés continuar, cambiar la configuración o volver al menú principal. Volver al menú termina la partida y reinicia los puntos al jugar de nuevo.
-
-## Puntuación
-
-La combinación de abdominales, piercing y tatuaje da **700 puntos** y tiene una fanfarria propia. Hay cuatro objetivos triples en la ciudad.
-
-Cada detección válida suma 100 puntos por el abdomen descubierto. Se acumulan 50 por abdomen plano, 150 por abdominales marcados, 150 por piercing en el ombligo y 75 por tatuaje. La cifra junto al personaje muestra cuánto ganaste y el contador de arriba a la derecha muestra el total de la partida.
-
-Los abdominales marcados y el piercing activan un destello dorado y un sonido especial. Si el personaje tiene ambos, se escucha una sola melodía de tres notas.
-
-Durante la partida suena *Paseo*, una pieza instrumental original de piano eléctrico a 75 pulsos por minuto. Se reproduce en bucle a volumen bajo y se pausa con el juego.
+- WASD o flechas para caminar; ratón para mirar.
+- Shift para correr, Ctrl o C para agacharte y Espacio para saltar.
+- Esc abre la pausa; F2 permite elegir la calidad gráfica.
+- En el navegador, hacé clic si necesitás activar el ratón y el audio.
+- En la pausa podés continuar, configurar o reiniciar la partida.
 
 ## Opciones gráficas
 
@@ -48,16 +37,7 @@ Para verificar importación y movimiento sin abrir una ventana:
 ```shell
 godot --headless --path . --editor --import --quit
 godot --headless --path . --script res://tests/smoke.gd
-godot --headless --audio-driver Dummy --path . --script res://tests/detection.gd
+godot --headless --audio-driver Dummy --path . --script res://tests/dlc3.gd
 godot --headless --audio-driver Dummy --path . --script res://tests/navigation.gd
-godot --headless --path . --script res://tests/menu_smoke.gd
+godot --headless --audio-driver Dummy --path . --script res://tests/direct_start.gd
 ```
-
-## DLC
-
-Desde la portada, DLC abre el mismo distrito con los mismos 900 peatones. Buscá personajes femeninos adultos de pelo corto (bob o afro corto), apuntando al cuerpo completo a un máximo de 18 m. El contador TOMBOYS aumenta de uno en uno por personaje encontrado, sin repeticiones; los atributos del abdomen no influyen. Jugar conserva sus reglas y puntaje originales.
-
-DLC2 abre Cazando Quesitos: buscá 72 quesos flotantes que recorren la ciudad junto a los 900 peatones. Miralos hasta completar el recuadro a 18 m o menos. El contador QUESITOS suma uno por objetivo único. Los personajes no cuentan en este modo.
-
-
-DLC3 abre el modo de acción arcade: en PC mantené presionado el clic izquierdo. En pantalla táctil el personaje camina un 18% más rápido que en los demás modos y el disparo es automático mientras se juega; arrastrá para mirar. No hay botón de disparo. Un personaje cuenta solamente una vez.

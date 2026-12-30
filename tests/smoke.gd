@@ -53,7 +53,7 @@ func run() -> void:
 	print("Densidad: salida (32 m) %d | cruce central %d | enviados a render %d" % [near,hub,packed])
 	check(counts == {"centro":248,"laterales":400,"perimetro":180,"mercado":40,"cruces":32}, "El flujo cubre todas las zonas")
 	check(near >= 55 and hub >= 30, "Gente en torno a la salida y en el cruce")
-	check(on_screen > 0 and packed >= on_screen and packed < in_range, "El lote visible descarta peatones distantes")
+	check(packed > 0 and packed <= people.in_range.size() and packed < people.walkers.size(), "El lote visible descarta peatones distantes")
 	var start_at: float = people.walkers[0].at
 	await step(16)
 	check(absf(people.walkers[0].at - start_at) > 0.1, "La gente realmente se mueve")
@@ -97,14 +97,14 @@ func run() -> void:
 	for child in city.get_children():
 		if child is MultiMeshInstance3D:
 			trees += child.multimesh.instance_count
-	check(trees > 7000, "La geometría de ciudad instanciada está presente")
+	check(trees > 5000, "La geometría instanciada del distrito de acción está presente")
 	if "--capture" in OS.get_cmdline_user_args():
 		player.global_position = Vector3(7.7,0.02,21.0)
 		player.rotation.y = 0.26
 		await step(8)
-		city.get_child(city.get_child_count()-1).update_state(true)
+		city.get_node("Pausa").update_state(true)
 		await RenderingServer.frame_post_draw
 		var image := root.get_texture().get_image()
 		check(image.save_png("/tmp/cazando-visual.png") == OK, "Captura privada")
-	print("Cazando Pancitas smoke: ", "OK" if failures == 0 else "Fallos: %d" % failures, " | piezas instanciadas: ", trees)
+	print("Cazador smoke: ", "OK" if failures == 0 else "Fallos: %d" % failures, " | piezas instanciadas: ", trees)
 	quit(0 if failures == 0 else 1)

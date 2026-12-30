@@ -1,14 +1,14 @@
-# Sano: El Caza Pancitas
+# Cazador
 
 Estas instrucciones se aplican a todo el repositorio.
 
 ## Motor, jugabilidad y personajes
 
 - Usá Godot 4 y mantené la perspectiva en primera persona.
-- Conservá la jugabilidad y mantené sincronizadas las funciones y versiones de Windows y web.
+- Conservá el inicio directo en el juego de acción, sin portada, y mantené sincronizadas las funciones y versiones de Windows y web.
 - Mantené los modelos semirrealistas derivados de MakeHuman y sus animaciones esqueléticas.
-- Conservá como base los 528 peatones y los 20 perfiles actuales.
-- Preservá los atributos individuales de cada personaje y su correspondencia visual. Mantené por separado la visibilidad del abdomen, el abdomen plano, los abdominales, el piercing y el tatuaje.
+- Conservá como base los 900 peatones y los 40 perfiles actuales.
+- Preservá la variedad visual y la correspondencia de atributos, texturas y geometría de los personajes.
 - Usá únicamente recursos con licencias compatibles con el proyecto y su distribución en ambas plataformas.
 
 ## Calidad gráfica y rendimiento

@@ -91,7 +91,7 @@ func run() -> void:
 		for i in range(300):
 			var shown: Dictionary = crowd.call("abdomen_details",i,true)
 			var hidden: Dictionary = crowd.call("abdomen_details",i,false)
-			if hidden.adornment != 0 or hidden.pancita_visible or shown != crowd.call("abdomen_details",i,true):
+			if hidden.adornment != 0 or hidden.abdomen_visible or shown != crowd.call("abdomen_details",i,true):
 				push_error("Atributos no deterministas o decoraciones visibles con camisa")
 				crowd.free()
 				quit(1)
@@ -172,7 +172,7 @@ func gallery(catalog: Array, material: Material, folder: String, cases := CASES)
 					marks = 0.0 if i == 0 or scene[0] == "natural" else 16.0
 				var exposed: bool = Crowd.GARMENTS[styles[i]] == "deportivo"
 				var flat: bool = marks < 16.0 and not (scene[0] == "natural" and i == 1)
-				var code := Crowd.appearance_code({"pancita_visible":exposed, "abdomen_plano":flat,
+				var code := Crowd.appearance_code({"abdomen_visible":exposed, "abdomen_plano":flat,
 					"abdominales":marks>=16.0, "piercing":Crowd.PIERCINGS[int(marks/4)%4],
 					"tatuaje":Crowd.TATTOOS[int(marks)%4]})
 				batch.set_instance_custom_data(0,Color(float(i)*.20,.73,.14,code))

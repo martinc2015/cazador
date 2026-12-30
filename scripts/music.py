@@ -1,4 +1,4 @@
-"""Render Sano's original 135 BPM eurodance loop (numpy + soundfile)."""
+"""Render Cazador's original 135 BPM eurodance loop (numpy + soundfile)."""
 from pathlib import Path
 
 import numpy as np

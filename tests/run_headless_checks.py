@@ -15,11 +15,11 @@ if __name__ == "__main__":
     args.output.mkdir(parents=True,exist_ok=True)
     failed = []
     checks = [
-        ("humanoid_conversion", []), ("dlc3_catalog", []),
+        ("direct_start", []), ("humanoid_conversion", []), ("dlc3_catalog", []),
         ("hitbox_animation_sync", []), ("dlc3", []), ("reactions", []),
-        ("graphics", []), ("dlc", []), ("menu_smoke", []),
+        ("graphics", []),
         ("smoke", []), ("controles", ["--", "--partida"]),
-        ("navigation", []), ("detection", []), ("skins_gallery", []),
+        ("navigation", []), ("skins_gallery", []),
     ]
     for name, extra in checks:
         result = subprocess.run([args.godot,"--headless","--audio-driver","Dummy","--path",".",

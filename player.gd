@@ -7,7 +7,6 @@ var bob := 0.0
 var crouching := false
 var touch_mode := preload("res://touch_controls.gd").enabled()
 var touch_controls: Control
-var arcade_mode := false
 const TOUCH_SPEED := 0.616
 var jump_queued := false
 var options_open := false
@@ -192,5 +191,5 @@ func _physics_process(delta: float) -> void:
 
 func walking_speed() -> float:
 	if touch_mode:
-		return TOUCH_SPEED*1.18 if arcade_mode else TOUCH_SPEED
+		return TOUCH_SPEED*1.18
 	return 2.4 if crouching else (6.4 if Input.is_physical_key_pressed(KEY_SHIFT) else 4.1)

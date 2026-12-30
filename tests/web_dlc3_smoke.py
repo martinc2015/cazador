@@ -41,12 +41,9 @@ def smoke(folder):
                 page.on("console", console)
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
-                page.wait_for_function("window.cazandoMenuReady === true", timeout=60000)
-                print("WEB MENU READY", flush=True)
-                page.mouse.click(864, 640)  # DLC3 in the 1280x720 canvas, headless only.
                 page.wait_for_function("window.cazandoCityReady === true", timeout=60000)
                 page.wait_for_timeout(1200)
-                assert page.title() == "El mata personas", page.title()
+                assert page.title() == "Cazador", page.title()
                 page.screenshot(path=str(folder.parent / "web-dlc3.png"))
                 print("WEB DLC3 READY", page.evaluate("window.cazandoLoadTimings"), flush=True)
             finally:

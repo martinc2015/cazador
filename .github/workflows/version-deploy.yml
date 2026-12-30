@@ -1,4 +1,4 @@
-name: Versionar y publicar Cazando Pancitas
+name: Versionar y publicar Cazador
 
 on:
   push:
@@ -64,11 +64,10 @@ jobs:
             fi
           }
           run_checked import --editor --import --quit
+          run_checked direct-start --script res://tests/direct_start.gd
           run_checked smoke --script res://tests/smoke.gd
           run_checked controls --script res://tests/controles.gd -- --partida
           run_checked navigation --script res://tests/navigation.gd
-          run_checked detection --script res://tests/detection.gd
-          run_checked dlc --script res://tests/dlc.gd
           run_checked dlc3 --script res://tests/dlc3.gd
           run_checked reactions --script res://tests/reactions.gd
           run_checked graphics --script res://tests/graphics.gd

@@ -1,4 +1,4 @@
-﻿# Peatones del Distrito 01
+# Peatones del Distrito 01
 
 900 adultos, 20 perfiles, 10 conjuntos base, 3 niveles de detalle. Cinco perfiles femeninos llevan top deportivo y cinco llevan el abdomen cubierto. Las edades del catálogo son valores de diseño, con morfologías joven y mayor. Las contexturas combinan objetivos de peso, proporción corporal y escalas por instancia.
 
@@ -12,18 +12,18 @@ Godot importa los glTF durante la preparación. Las mallas .res almacenan los do
 
 Los MultiMesh usan las mismas texturas y material. Se cambia de nivel a 7,5 y 23 metros con histéresis de un metro. A más de 56 metros solo se simula la ruta. Cerca hay unas 30 mil caras por persona, en el nivel intermedio unas 5200 y lejos unas 980. Las sombras dinámicas de peatones se limitan al primer nivel.
 
-En walkers, age, presentation, abdomen_expuesto, pancita_visible, abdomen_plano, abdominales, piercing y tatuaje están disponibles sin leer el shader. La definición muscular, la tinta y la joyería se sombrean en coordenadas de reposo. El canal alfa de cada instancia contiene los mismos atributos que usa la puntuación. Los bits 0 y 1 codifican tinta, 2 y 3 joyería, 4 abdominales, 5 abdomen plano y 6 visibilidad. Se conserva la distribución de 1.015, con variación de contorno y tono dentro de cada grupo.
+En walkers, age, presentation, abdomen_expuesto, abdomen_visible, abdomen_plano, abdominales, piercing y tatuaje están disponibles sin leer el shader. La definición muscular, la tinta y la joyería se sombrean en coordenadas de reposo. El canal alfa de cada instancia contiene los atributos de apariencia visual. Los bits 0 y 1 codifican tinta, 2 y 3 joyería, 4 abdominales, 5 abdomen plano y 6 visibilidad. Se conserva la distribución visual, con variación de contorno y tono dentro de cada grupo.
 
 Para regenerar el relieve compartido de 256 × 256 ejecutá `godot --headless --script scripts/bake_abdomen.gd`. El mapa guarda pendientes, volumen y oclusión. Las vistas de galería `formas`, `perfil` y `natural` permiten comparar las variantes con cámara fija. La última incluye un control sin ninguno de los dos bonos de forma.
 
 ## Regeneración opcional con Windows, Python 3.12, Node 24 y Godot 4.7.2
 
-Usar un directorio de trabajo externo al juego. Extraer el [paquete CC0](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) en C:/tmp/sano/mh con clothes, skins y hair directamente dentro. Desde la raíz del proyecto ejecutar los siguientes comandos.
+Usar un directorio de trabajo externo al juego. Extraer el [paquete CC0](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) en C:/tmp/cazador/mh con clothes, skins y hair directamente dentro. Desde la raíz del proyecto ejecutar los siguientes comandos.
 
     python -m pip install numpy scipy pillow
-    npm install --prefix C:/tmp/sano meshoptimizer@1.3.0
-    python scripts/humans.py C:/tmp/sano 20
-    godot --headless --script scripts/import_people.gd -- C:/tmp/sano 20
+    npm install --prefix C:/tmp/cazador meshoptimizer@1.3.0
+    python scripts/humans.py C:/tmp/cazador 20
+    godot --headless --script scripts/import_people.gd -- C:/tmp/cazador 20
     godot --headless --import
     godot --headless --script tests/skins_gallery.gd
     godot --headless --script tests/smoke.gd

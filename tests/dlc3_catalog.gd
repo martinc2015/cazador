@@ -14,7 +14,6 @@ func pose(image: Image, bone: int, frame: int) -> Transform3D:
 	return Transform3D(Basis(Vector3(a.r,b.r,c.r),Vector3(a.g,b.g,c.g),Vector3(a.b,b.b,c.b)),Vector3(a.a,b.a,c.a))
 func run() -> void:
 	var city = load("res://city.tscn").instantiate()
-	city.game_mode = "dlc3"
 	city.crowd_route_seed = 1020
 	root.add_child(city)
 	await process_frame
@@ -79,9 +78,9 @@ func run() -> void:
 		check(strides.get_pixel(0,style*65).is_equal_approx(strides.get_pixel(0,style*65+64)),"Loop seam duplicates same rig frame zero")
 	check(best_ground > -.002 and worst_ground < .02,"Feet remain on ground after quantization/LOD")
 	var legacy := Crowd.new()
-	check(legacy.variant_count == 20 and legacy.frame_count == 32 and not legacy.dlc3_models,"Other DLC defaults preserved")
+	check(legacy.variant_count == 20 and legacy.frame_count == 32 and not legacy.dlc3_models,"Source catalog defaults preserved")
 	for style in 20:
-		check(legacy.active_mesh_asset(style,0) == Crowd.mesh_asset(style,0),"Other DLCs use original assets")
+		check(legacy.active_mesh_asset(style,0) == Crowd.mesh_asset(style,0),"Source tooling uses original assets")
 	legacy.free()
 	print("CATALOG: errors=",errors," profiles=",seen.size()," triangles=",triangles," sole range=",best_ground,"..",worst_ground)
 	city.queue_free()

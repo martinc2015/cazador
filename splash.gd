@@ -1,7 +1,6 @@
 extends CanvasLayer
 const Touch := preload("res://touch_controls.gd")
 const Options := preload("res://graphics_options.gd")
-const CONTROLS := "DISTRITO 01    /    F2  Opciones gráficas    /    Esc para pausar"
 var options: Options
 var from_pause := false
 var pause_panel: CenterContainer
@@ -28,7 +27,7 @@ func _ready() -> void:
 	stack.add_theme_constant_override("separation", 15)
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cent.add_child(stack)
-	for item in [["N U E V O   D I S T R I T O     /     0 1", 16, Color("#6cebf1")], [("DLC3 · ACCIÓN" if get_parent().game_mode == "dlc3" else ("CAZANDO QUESITOS" if get_parent().game_mode == "dlc2" else ("CAZANDO TOMBOYS" if get_parent().tomboy_mode else "CAZANDO PANCITAS"))), 48, Color("#f0f6f7")], ["Exploración urbana en primera persona", 20, Color("#a5bccb")], [("Clic para mirar y jugar" if OS.has_feature("web") else "Volvé a la ventana para retomar"), 24, Color("#ffd78a")], ["F2  ·  Opciones gráficas    /    WASD o flechas  ·  Ratón para mirar  ·  Shift para correr / Ctrl o C para agacharte / Espacio para saltar  ·  Esc para pausar", 15, Color("#bcd3df")]]:
+	for item in [["N U E V O   D I S T R I T O     /     0 1", 16, Color("#6cebf1")], ["CAZADOR", 48, Color("#f0f6f7")], ["Exploración urbana en primera persona", 20, Color("#a5bccb")], [("Clic para mirar y jugar" if OS.has_feature("web") else "Volvé a la ventana para retomar"), 24, Color("#ffd78a")], ["F2  ·  Opciones gráficas    /    WASD o flechas  ·  Ratón para mirar  ·  Shift para correr / Ctrl o C para agacharte / Espacio para saltar  ·  Esc para pausar", 15, Color("#bcd3df")]]:
 		var label := Label.new()
 		label.text = item[0]
 		if item[1] == 48:
@@ -49,10 +48,9 @@ func _ready() -> void:
 	add_child(cross)
 	bottom = Label.new()
 	bottom.position = Vector2(24.0, 21.0)
-	if get_parent().game_mode == "dlc3":
-		bottom.add_theme_font_size_override("font_size",14)
-		cross.modulate.a = 0.
-	bottom.text = CONTROLS
+	bottom.add_theme_font_size_override("font_size",14)
+	cross.modulate.a = 0.
+	bottom.text = "F2   Gráficos      /      Esc   Pausa      /      Mantené el clic para disparar"
 	bottom.add_theme_color_override("font_color", Color("#d3e5e9"))
 	bottom.add_theme_constant_override("outline_size", 6)
 	bottom.add_theme_color_override("font_outline_color", Color("#172330"))
@@ -78,7 +76,7 @@ func _ready() -> void:
 	buttons.add_child(title)
 	resume = _button(buttons, "Continuar   ·   Esc", _resume)
 	_button(buttons, "Configuración", _configure)
-	_button(buttons, "Menú principal", _return_to_menu)
+	_button(buttons, "Reiniciar", _restart_game)
 	pause_panel.hide()
 	options = Options.new(get_parent().graphics)
 	add_child(options)
@@ -107,7 +105,7 @@ func update_state(locked: bool) -> void:
 	bottom.visible = locked and touch == null
 	if touch:
 		touch.visible = locked and not get_tree().paused
-	bottom.text = ("F2   Gráficos      /      Esc   Pausa      /      Mantené el clic para disparar" if get_parent().game_mode == "dlc3" else CONTROLS) + ("    /    Clic para capturar el ratón" if locked and get_parent().player.web_free_look else "")
+	bottom.text = "F2   Gráficos      /      Esc   Pausa      /      Mantené el clic para disparar" + ("    /    Clic para capturar el ratón" if locked and get_parent().player.web_free_look else "")
 
 func _pause() -> void:
 	var player = get_parent().player
@@ -140,12 +138,12 @@ func _close_options() -> void:
 	else:
 		_resume()
 
-func _return_to_menu() -> void:
+func _restart_game() -> void:
 	var music := get_parent().get_parent().get_node_or_null("Musica") as AudioStreamPlayer
 	if music:
 		music.stop()
 	get_tree().paused = false
-	get_tree().change_scene_to_file("res://main_menu.tscn")
+	get_tree().change_scene_to_file("res://direct_start.tscn")
 
 func _input(event: InputEvent) -> void:
 	if touch != null or options.visible or not event is InputEventKey or not event.pressed or event.echo:

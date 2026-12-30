@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cazando Pancitas</title>
+<title>Cazador</title>
 $GODOT_HEAD_INCLUDE
 <style>
 html,body,canvas{margin:0;width:100%;height:100%;background:#090e17;color:#f7fbff;font:16px system-ui}
@@ -21,7 +21,7 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
 <canvas id="canvas" tabindex="0">Tu navegador no admite el juego.</canvas>
 <div id="status">
   <div class="panel">
-    <h1 id="game-title">Cazando Pancitas</h1>
+    <h1 id="game-title">Cazador</h1>
     <p id="phase" role="status" hidden></p>
     <progress id="progress" aria-label="Carga del juego" max="100" value="0"></progress>
     <button id="retry" type="button" hidden>Reintentar</button>
@@ -80,7 +80,7 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
     const b = net.get("main") || [0, expected.main || 0];
     const count = a[0] + b[0], size = a[1] + b[1];
     phase.hidden = true;
-    startupProgress(size > 0 ? 94*Math.min(count/size,1) : 0);
+    startupProgress(size > 0 ? 65*Math.min(count/size,1) : 0);
   }
   const fetchTracked = async (request, init, key, sizeHint) => {
     const res = await nativeFetch(request, init);
@@ -190,6 +190,8 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
   function districtError() {
     districtState = "failed";
     if (!districtWanted) return;
+    failed = true;
+    clearTimeout(watchdog);
     phase.textContent = "No se pudo cargar la ciudad. Probá de nuevo.";
     phase.hidden = false;
     bar.hidden = true;
@@ -208,15 +210,15 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
       const stream = res.body.pipeThrough(new TransformStream({
         transform(chunk,controller) {
           districtLoaded += chunk.length;
-          if (districtWanted) bar.value = Math.min(88,88*districtLoaded/districtBytes);
+          if (districtWanted) startupProgress(Math.min(88,65+23*districtLoaded/districtBytes));
           controller.enqueue(chunk);
         }
       }));
       const data = await new Response(stream).arrayBuffer();
       if (data.byteLength !== districtBytes) throw Error("Distrito incompleto");
-      engine.copyToFS("/tmp/sano-district.pck",data);
+      engine.copyToFS("/tmp/cazador-district.pck",data);
       districtState = "ready";
-      if (districtWanted) bar.value = 88;
+      if (districtWanted) startupProgress(88);
       mark("distrito_archivo_listo");
     } catch (_) {
       districtError();
@@ -233,12 +235,12 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
       retry.hidden = true;
       status.hidden = false;
       if (districtState !== "ready" && districtState !== "loading") void prefetchDistrict();
-      bar.value = districtState === "ready" ? 88 : Math.min(88,88*districtLoaded/districtBytes);
+      startupProgress(districtState === "ready" ? 88 : Math.min(88,65+23*districtLoaded/districtBytes));
     }
     return districtState;
   };
   function finish() {
-    if (!booted || ready || failed || !window.cazandoMenuReady) return;
+    if (!booted || ready || failed || !window.cazandoCityReady) return;
     ready = true;
     clearTimeout(watchdog);
     window.fetch = nativeFetch;
@@ -246,7 +248,6 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
       window.cazandoReadyTime = performance.now();
       bar.value = 100;
       status.hidden = true;
-      if (hasDistrict) setTimeout(prefetchDistrict,350);
     });
   }
   // Keep mobile music off the WebAssembly mixer and unlock it on the Jugar tap.
@@ -255,8 +256,8 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
   let musicWanted = false;
   function resumeMobileMusic() {
     const track = mobileMusic;
-    track.play().catch(() => {
-      if (musicWanted && !document.hidden && track === mobileMusic) musicState = "failed";
+    track.play().catch(error => {
+      if (musicWanted && !document.hidden && track === mobileMusic) musicState = error.name === "NotAllowedError" ? "waiting" : "failed";
     });
   }
   window.cazandoMusic = action => {
@@ -282,33 +283,22 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
     musicState = "loading";
     resumeMobileMusic();
   };
+  document.addEventListener("pointerdown", () => {
+    if (musicWanted && mobileMusic && musicState === "waiting") resumeMobileMusic();
+  }, {capture:true});
   document.addEventListener("visibilitychange", () => {
     if (!musicWanted || !mobileMusic) return;
     if (document.hidden) mobileMusic.pause();
     else resumeMobileMusic();
   });
   window.addEventListener("pagehide", () => window.cazandoMusic("stop"));
-  window.cazandoSetMode = mode => {
-    const title = mode === "dlc3" ? "El mata personas" : mode === "dlc2" ? "Cazando Quesitos" : (mode === "dlc" ? "Cazando Tomboys" : "Cazando Pancitas");
-    document.title = title;
-    document.querySelector("#game-title").textContent = title;
-  };
   window.cazandoLoadStage = key => {
     mark(key);
-    if (key === "portada") {
-      window.cazandoSetMode("original");
-      window.cazandoMusic("stop");
-      window.cazandoMenuReady = true;
-      window.cazandoCityReady = false;
-      finish();
-      return;
-    }
     if (key === "ciudad_lista") {
       window.cazandoCityReady = true;
       districtWanted = false;
-      bar.value = 100;
-      status.hidden = true;
-      clearTimeout(watchdog);
+      if (ready) { bar.value = 100; status.hidden = true; clearTimeout(watchdog); }
+      else finish();
       return;
     }
     const stage = {
@@ -316,7 +306,7 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
       edificios: [94, "Armando la ciudad…"],
       peatones: [98, "Poblando las calles…"]
     }[key];
-    if (stage) { status.hidden = false; bar.value = stage[0]; showMessage(stage[1]); }
+    if (stage) { status.hidden = false; startupProgress(stage[0]); showMessage(stage[1]); }
   };
   retry.onclick = () => location.reload();
   const loader = document.createElement("script");

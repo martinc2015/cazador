@@ -1,4 +1,4 @@
-﻿# Blender CLI: generate a rigged humanoid GLB compatible with Sano pipeline.
+﻿# Blender CLI: generate a rigged humanoid GLB compatible with Cazador pipeline.
 # Usage: blender --background --python tools/generate_rigged_humanoid.py -- --out out.glb --seed 0 --style 0
 import bpy, sys, math, random, argparse, os
 

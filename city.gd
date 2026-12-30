@@ -2,9 +2,7 @@ extends Node3D
 
 const Graphics := preload("res://graphics.gd")
 var graphics := Graphics.new()
-var game_mode := "original"
 var crowd_route_seed := -1 # Explicit reproducible seed for offline tests.
-var tomboy_mode := false
 var mobile_quality: Graphics.Mobile
 var desktop_quality: Graphics.Desktop
 var mobile_frame_us := 0
@@ -13,8 +11,6 @@ var environment: Environment
 var lamps: Array[OmniLight3D] = []
 const Player := preload("res://player.gd")
 const Splash := preload("res://splash.gd")
-const Cheese := preload("res://floating_cheese.gd")
-const Detection := preload("res://detection.gd")
 const Arcade := preload("res://arcade_action.gd")
 const Surface := preload("res://surface.gdshader")
 const HORIZON := preload("res://horizon_building.gdshader")
@@ -76,10 +72,9 @@ func _ready() -> void:
 	rng.seed = 918302
 	build_materials()
 	build_atmosphere()
-	if game_mode == "dlc3":
-		district = load("res://shooter/district.gd").new()
-		add_child(district)
-		district.setup(self)
+	district = load("res://shooter/district.gd").new()
+	add_child(district)
+	district.setup(self)
 	build_road_grid()
 	if OS.has_feature("web"):
 		_web_loading("edificios")
@@ -92,7 +87,6 @@ func _ready() -> void:
 	submit_batches()
 	player = Player.new()
 	player.name = "Explorador"
-	player.arcade_mode = game_mode == "dlc3"
 	player.position = Vector3(7.7, 0.23, 21.0)
 	player.rotation.y = 0.26
 	add_child(player)
@@ -102,39 +96,25 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://crowd.gd"):
 		var people = load("res://crowd.gd").new()
 		people.name = "Peatones"
-		people.dlc3_models = game_mode == "dlc3"
+		people.dlc3_models = true
 		people.route_seed = crowd_route_seed
 		people.navigation = pedestrian_paths
-		people.sight_range = Arcade.RANGE + 1.0 if game_mode == "dlc3" else (Detection.DLC_DISTANCE + 1.0 if tomboy_mode or game_mode == "dlc2" else people.SIGHT_RANGE)
+		people.sight_range = Arcade.RANGE + 1.0
 		add_child(people)
 		if OS.has_feature("web"):
 			await people.setup(player)
 		else:
 			people.setup(player)
-	var cheese: Node3D
-	if game_mode == "dlc2":
-		cheese = Cheese.new()
-		cheese.name = "Quesitos"
-		add_child(cheese)
-		cheese.setup(player,get_node("Peatones"))
 	apply_quality(graphics.read_level())
 	var hud := Splash.new()
 	hud.name = "Pausa"
 	add_child(hud)
 	player.state_changed.connect(hud.update_state)
 	player.pause_requested.connect(hud._pause)
-	if game_mode == "dlc3":
-		var arcade := Arcade.new()
-		arcade.name = "Accion"
-		add_child(arcade)
-		arcade.setup(player,get_node("Peatones"),graphics)
-	else:
-		var detection := Detection.new()
-		detection.name = "Deteccion"
-		detection.configure_mode(tomboy_mode,game_mode == "dlc2")
-		add_child(detection)
-		detection.setup(player, get_node("Peatones"))
-		detection.cheeses = cheese
+	var arcade := Arcade.new()
+	arcade.name = "Accion"
+	add_child(arcade)
+	arcade.setup(player,get_node("Peatones"),graphics)
 	if OS.has_feature("web"):
 		if player.touch_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			player.set_locked(true)

@@ -284,11 +284,8 @@ func k_zone(i: int) -> int:
 
 func run() -> void:
 	_plan_checks()
-	change_scene_to_file("res://main_menu.tscn")
+	change_scene_to_file("res://direct_start.tscn")
 	await scene_changed
-	await process_frame
-	var menu := current_scene
-	menu.get_node("DLC3").pressed.emit()
 	await scene_changed
 	await process_frame
 	await physics_frame
@@ -365,8 +362,8 @@ func run() -> void:
 	check(not arm_npc.has("reaction"), "La reaccion del brazo termina y sigue caminando")
 	check(float(torso_npc.rest_pose.origin.y) >= float(torso_npc.floor_y), "Sin hundirse en el suelo")
 	await _audit(crowd, sight, load("res://hit_reactions.gd"))
-	city.get_node("Pausa")._return_to_menu()
-	await scene_changed
+	unload_current_scene()
 	await process_frame
+	await create_timer(0.15).timeout
 	print("REACCIONES: ", "OK" if failures == 0 else "%d fallos" % failures)
 	quit(0 if failures == 0 else 1)

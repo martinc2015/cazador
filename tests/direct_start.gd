@@ -1,0 +1,49 @@
+extends SceneTree
+
+var failures := 0
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(message)
+
+func wait_for_session() -> Node:
+	for i in range(180):
+		var scene := current_scene
+		if scene and scene.scene_file_path == "res://game_session.tscn" and scene.has_node("Distrito/Pausa"):
+			return scene
+		await process_frame
+	return null
+
+func run() -> void:
+	var err := change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	check(err == OK, "No se abre el inicio configurado")
+	var session := await wait_for_session()
+	check(session != null, "El inicio directo no llega a la partida")
+	if not session:
+		quit(1)
+		return
+	var city := session.get_node("Distrito")
+	check(city.has_node("Peatones") and city.has_node("Accion"), "No se inicia el modo DLC3")
+	await process_frame
+	check(city.get_node("Explorador").locked, "Los controles no están activos")
+	var hud := city.get_node("Pausa")
+	check(hud.pause_panel.find_child("Reiniciar", true, false) != null, "Falta Reiniciar en pausa")
+	hud._pause()
+	check(paused, "No entra en pausa")
+	hud._restart_game()
+	await process_frame
+	var new_session := await wait_for_session()
+	check(new_session != null and new_session != session and not paused, "Reiniciar no vuelve a DLC3 directamente")
+	if new_session:
+		check(new_session.has_node("Distrito/Accion"), "Reinicio cambia de modo")
+	if new_session:
+		new_session.get_node("Musica").stop()
+		unload_current_scene()
+		await process_frame
+		await create_timer(0.1).timeout
+	print("INICIO DIRECTO DLC3: %s" % ("OK" if failures == 0 else "%d fallas" % failures))
+	quit(0 if failures == 0 else 1)

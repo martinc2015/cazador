@@ -10,7 +10,7 @@ const BASE_PEDESTRIAN_COUNT := 528
 const PREVIOUS_EXTRA := 108
 const EXTRA_PEDESTRIANS := 372
 const PEDESTRIAN_COUNT := BASE_PEDESTRIAN_COUNT + EXTRA_PEDESTRIANS
-const EXTRA_TARGET_STYLES := [0,2,4,12,16]
+const EXTRA_STYLES := [0,2,4,12,16]
 # City geometry: road top 0, sidewalk top .1455, market podium top .29.
 const PAVEMENT := 0.1455
 const MARKET_TOP := 0.29
@@ -440,18 +440,17 @@ func _base_style_for(serial: int) -> int:
 	if serial >= BASE_PEDESTRIAN_COUNT:
 		var extra := serial - BASE_PEDESTRIAN_COUNT
 		if extra >= PREVIOUS_EXTRA:
-			# One third of the new population is detectable; keep the other
-			# characters varied, without diluting the previous target ratio.
+			# Maintain the existing visual distribution for the dense crowd.
 			var added := extra - PREVIOUS_EXTRA
 			if added % 3 == 0:
-				return EXTRA_TARGET_STYLES[int(added / 3) % EXTRA_TARGET_STYLES.size()]
+				return EXTRA_STYLES[int(added / 3) % EXTRA_STYLES.size()]
 			if added % 3 == 1 and int(added / 3) % 3 == 0:
 				return [6,8,10,14,18][int(added / 9) % 5]
 			return 1 + (added * 7 % (VARIANTS / 2)) * 2
-		# Add five targets per nine extra walkers, across every route group.
+		# Preserve the established mix of silhouettes across each route group.
 		var slot := extra * 4 % 9
-		if slot < EXTRA_TARGET_STYLES.size():
-			return EXTRA_TARGET_STYLES[(slot + int(extra / 9)) % EXTRA_TARGET_STYLES.size()]
+		if slot < EXTRA_STYLES.size():
+			return EXTRA_STYLES[(slot + int(extra / 9)) % EXTRA_STYLES.size()]
 		return 1 + (extra * 7 % (VARIANTS / 2)) * 2
 	return (serial*9+int(serial/VARIANTS)*7) % VARIANTS
 
@@ -485,7 +484,7 @@ func _route_for(serial: int) -> Dictionary:
 	return route
 
 var route_seed := -1
-## DLC3 pilot only. Other modes retain their original 20 MakeHuman meshes.
+## Catalog selection for the source-model tooling; the game always uses the expanded catalog.
 var dlc3_models := false
 var variant_count := VARIANTS
 var frame_count := 32
@@ -1021,7 +1020,7 @@ func _look(style: int) -> Dictionary:
 
 # Seven bits fit in the existing MultiMesh channel, including on Compatibility.
 static func appearance_code(marks: Dictionary) -> float:
-	if not marks.pancita_visible:
+	if not marks.abdomen_visible:
 		return 0.0
 	var bits := 64 | (32 if marks.abdomen_plano else 0) | (16 if marks.abdominales else 0)
 	bits |= PIERCINGS.find(marks.piercing)*4 | TATTOOS.find(marks.tatuaje)
@@ -1032,11 +1031,11 @@ func abdomen_details(serial: int, visible: bool) -> Dictionary:
 	var athletic := visible and roll % 9 < 3
 	var pierce := int(roll/11.0) % 4 if visible and roll % 7 < 4 else 0
 	var ink := int(roll/61.0) % 4 if visible and roll % 10 < 5 else 0
-	# Keep the rare triple on just four of the base city's genuine candidates.
+	# Preserve the established distribution of visual details.
 	if athletic and pierce > 0 and ink > 0 and (serial >= BASE_PEDESTRIAN_COUNT or int(roll/101.0) % 8 >= 4):
 		if serial % 2 == 0:
 			ink = 0
 		else:
 			pierce = 0
-	return {"pancita_visible":visible,"abdomen_plano":visible and not athletic,"abdominales":athletic,"piercing":PIERCINGS[pierce],
+	return {"abdomen_visible":visible,"abdomen_plano":visible and not athletic,"abdominales":athletic,"piercing":PIERCINGS[pierce],
 		"tatuaje":TATTOOS[ink],"adornment":ink+4*pierce+(16 if athletic else 0)}

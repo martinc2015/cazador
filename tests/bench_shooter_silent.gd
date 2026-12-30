@@ -100,7 +100,6 @@ func run() -> void:
 	_log("renderer=" + str(RenderingServer.get_video_adapter_name()) + " | " + str(RenderingServer.get_current_rendering_method()))
 	_log("viewport=" + str(root.size) + " scale=" + str(root.scaling_3d_scale))
 	var city = load("res://city.tscn").instantiate()
-	city.game_mode = "dlc3"
 	city.crowd_route_seed = int(cfg.seed)
 	city.graphics.desktop_start = int(cfg.quality)
 	city.graphics.config_path = "user://test-shooter-no-config.cfg"

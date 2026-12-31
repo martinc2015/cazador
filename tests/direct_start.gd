@@ -22,8 +22,23 @@ func wait_for_session(previous: Node = null) -> Node:
 func run() -> void:
 	var err := change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	check(err == OK, "No se abre el inicio configurado")
+	await scene_changed
+	await process_frame
+	var menu := current_scene
+	check(menu.scene_file_path == "res://start_menu.tscn", "Falta la portada")
+	var image := menu.find_child("ImagenPortada", true, false) as TextureRect
+	var play := menu.find_child("Jugar", true, false) as Button
+	var settings := menu.find_child("Configuración", true, false) as Button
+	check(image != null and image.texture != null and play != null and settings != null, "Portada y dos botones disponibles")
+	check(not menu.has_node("Distrito") and menu.find_children("DLC*", "Button", true, false).is_empty(), "No entra a la ciudad sin Jugar ni aparecen DLC")
+	check(play.get_global_rect().end.x < settings.get_global_rect().position.x, "Botones alineados sin solapamiento")
+	settings.pressed.emit()
+	check(menu.options.visible and play.disabled and settings.disabled, "Configuración abre y desactiva menú")
+	menu.options.close()
+	check(not menu.options.visible and not play.disabled and not settings.disabled and play.has_focus(), "Configuración vuelve al menú")
+	play.pressed.emit()
 	var session := await wait_for_session()
-	check(session != null, "El inicio directo no llega a la partida")
+	check(session != null, "Jugar no llega a la partida")
 	if not session:
 		quit(1)
 		return
@@ -48,5 +63,5 @@ func run() -> void:
 		unload_current_scene()
 		await process_frame
 		await create_timer(0.1).timeout
-	print("INICIO DIRECTO DLC3: %s" % ("OK" if failures == 0 else "%d fallas" % failures))
+	print("PORTADA, CONFIGURACIÓN, JUGAR Y REINICIO: %s" % ("OK" if failures == 0 else "%d fallas" % failures))
 	quit(0 if failures == 0 else 1)

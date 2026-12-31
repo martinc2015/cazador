@@ -1,6 +1,6 @@
 # Cazador · pendientes
 
-El juego arranca directamente en el distrito de acción, sin portada ni otros modos.
+El juego arranca con la portada de Buenos Aires; Jugar entra al distrito de acción, sin otros modos.
 Se conserva el catálogo de 40 perfiles, 3 LOD, 900 peatones, animaciones y perfiles gráficos.
 
 - Validar el rendimiento de los perfiles Alto y Ultra en hardware Windows real después de cada cambio gráfico.

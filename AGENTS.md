@@ -5,7 +5,7 @@ Estas instrucciones se aplican a todo el repositorio.
 ## Motor, jugabilidad y personajes
 
 - Usá Godot 4 y mantené la perspectiva en primera persona.
-- Conservá el inicio directo en el juego de acción, sin portada, y mantené sincronizadas las funciones y versiones de Windows y web.
+- Conservá la portada de Cazador con Jugar y Configuración, y mantené sincronizadas las funciones y versiones de Windows y web.
 - Mantené los modelos semirrealistas derivados de MakeHuman y sus animaciones esqueléticas.
 - Conservá como base los 900 peatones y los 40 perfiles actuales.
 - Preservá la variedad visual y la correspondencia de atributos, texturas y geometría de los personajes.

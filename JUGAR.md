@@ -1,6 +1,6 @@
 # Cazador
 
-Juego de acción arcade en primera persona. Arranca directamente en el distrito, sin portada ni selección de modos.
+Juego de acción arcade en primera persona. Arranca en la portada de Buenos Aires con Jugar y Configuración, sin selección de modos.
 
 ## Abrirlo
 

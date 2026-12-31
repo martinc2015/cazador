@@ -229,6 +229,7 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
   window.cazandoDistrict = action => {
     if (action === "error") districtError();
     if (action === "play" && hasDistrict) {
+      if (!districtWanted) bar.value = 65;
       districtWanted = true;
       showMessage("Preparando el distrito…");
       bar.hidden = false;
@@ -240,7 +241,7 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
     return districtState;
   };
   function finish() {
-    if (!booted || ready || failed || !window.cazandoCityReady) return;
+    if (!booted || ready || failed || !window.cazandoMenuReady) return;
     ready = true;
     clearTimeout(watchdog);
     window.fetch = nativeFetch;
@@ -248,6 +249,7 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
       window.cazandoReadyTime = performance.now();
       bar.value = 100;
       status.hidden = true;
+      if (hasDistrict) setTimeout(prefetchDistrict,350);
     });
   }
   // Keep mobile music off the WebAssembly mixer and unlock it on the Jugar tap.
@@ -294,6 +296,12 @@ button{font:inherit;font-weight:700;color:#09251c;background:#43d69d;padding:.7r
   window.addEventListener("pagehide", () => window.cazandoMusic("stop"));
   window.cazandoLoadStage = key => {
     mark(key);
+    if (key === "portada") {
+      window.cazandoMenuReady = true;
+      window.cazandoCityReady = false;
+      finish();
+      return;
+    }
     if (key === "ciudad_lista") {
       window.cazandoCityReady = true;
       districtWanted = false;

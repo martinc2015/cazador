@@ -18,6 +18,7 @@ func run() -> void:
 	graphics.config_path = "user://profile-test-%s.cfg" % OS.get_process_id()
 	var crowd = city.get_node("Peatones")
 	var ok: bool = graphics.read_level() == graphics.desktop_start and graphics.desktop_auto
+	ok = ok and city.district.airborne == null
 	graphics.section = "web_touch"
 	ok = ok and graphics.read_level() == 0
 	graphics.level = 1
@@ -40,6 +41,7 @@ func run() -> void:
 		ok = ok and city.environment.ssao_enabled == (level >= 2 and RenderingServer.get_current_rendering_method() == "forward_plus")
 		ok = ok and crowd.shared_material.get_shader_parameter("mip_bias") == graphics.WINDOWS[level][6]
 		ok = ok and city.lamps[0].visible == (level > 0)
+		ok = check_airborne(city.district.airborne, [0, 34, 64, 88][level]) and ok
 		press(KEY_F2)
 		ok = ok and paused and city.player.options_open and city.get_node("Pausa").options.visible
 		press(KEY_ESCAPE)
@@ -64,14 +66,27 @@ func run() -> void:
 	ok = ok and is_equal_approx(root.scaling_3d_scale,.48)
 	ok = ok and root.msaa_3d == Viewport.MSAA_DISABLED and not city.sun.shadow_enabled
 	ok = ok and crowd.lod_distances == Vector3(3.2,8.5,27.0)
+	ok = check_airborne(city.district.airborne, 0) and ok
 	graphics.mobile_economy = false
 	graphics.apply(city,1)
 	ok = ok and is_equal_approx(root.scaling_3d_scale,.77) and root.msaa_3d == Viewport.MSAA_DISABLED
+	ok = check_airborne(city.district.airborne, 22) and ok
 	graphics.apply(city,2)
 	ok = ok and is_equal_approx(root.scaling_3d_scale,.92) and root.msaa_3d == Viewport.MSAA_2X
+	ok = check_airborne(city.district.airborne, 38) and ok
+	graphics.apply(city,3)
+	ok = check_airborne(city.district.airborne, 50) and ok
+	graphics.apply(city,0)
+	ok = check_airborne(city.district.airborne, 0) and ok
 	print("MOBILE TIER AND 3D SCALE: ", "OK" if ok else "FAIL")
 	DirAccess.remove_absolute(graphics.config_path)
 	quit(0 if ok else 1)
+
+func check_airborne(visual: MultiMeshInstance3D, count: int) -> bool:
+	if not is_instance_valid(visual):
+		return count == 0
+	return visual.visible == (count > 0) and visual.multimesh.visible_instance_count == count \
+		and visual.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func check_adaptation() -> bool:
 	const Mobile := preload("res://mobile_quality.gd")

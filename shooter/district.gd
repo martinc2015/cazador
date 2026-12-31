@@ -2,6 +2,10 @@ extends Node3D
 ## Visual-only extension. Never register scenery in the path or hit databases.
 const Mineral := preload("res://shooter/mineral.res")
 const Paint := preload("res://shooter/paving.gdshader")
+const Airborne := preload("res://shooter/airborne.gdshader")
+const AIRBORNE_NATIVE := [0, 34, 64, 88]
+const AIRBORNE_WEB := [0, 22, 38, 50]
+var airborne: MultiMeshInstance3D
 var center := Vector3.ZERO
 var panes := {}
 var accents := {}
@@ -36,15 +40,15 @@ func setup(city) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_white = 5.2
 	env.tonemap_exposure = .90
-	env.ambient_light_sky_contribution = .74
-	env.ambient_light_color = Color("#c9d8ee")
+	env.ambient_light_sky_contribution = .62
+	env.ambient_light_color = Color("#d7e2ef")
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.01
 	env.adjustment_contrast = 1.09
 	env.adjustment_saturation = 1.04
 	env.fog_enabled = true
 	env.fog_density = .0017
-	env.fog_light_color = Color("#9fb4c8")
+	env.fog_light_color = Color("#aebdcb")
 	env.fog_aerial_perspective = .31
 	env.fog_sky_affect = .06
 	env.glow_enabled = true
@@ -56,7 +60,7 @@ func setup(city) -> void:
 	env.glow_intensity = .18
 	env.glow_hdr_threshold = 1.35
 	city.sun.rotation_degrees = Vector3(-35,-162,0)
-	city.sun.light_color = Color("#ffe2ba")
+	city.sun.light_color = Color("#ffe8ca")
 	city.sun.light_energy = 2.18
 	city.sun.light_angular_distance = .45
 	for row in [
@@ -110,7 +114,9 @@ func configure(city,level: int,advanced: bool) -> void:
 	vp.use_debanding = advanced and level >= 1
 	vp.texture_mipmap_bias = -.16 if level >= 2 else (-.06 if level == 1 else 0.)
 	vp.use_occlusion_culling = advanced
-	env.ambient_light_energy = .47 if level > 0 else .59
+	# Preserve the shadow budget; recover cool detail in the shaded facades
+	# through the same sky fill instead of introducing another light.
+	env.ambient_light_energy = .50 if level > 0 else .60
 	env.ssao_enabled = advanced and level >= 1
 	env.ssao_radius = .72
 	env.ssao_intensity = 2.35
@@ -137,12 +143,12 @@ func configure(city,level: int,advanced: bool) -> void:
 	env.glow_bloom = .03 if ultra else (.018 if level >= 2 else .0)
 	env.glow_hdr_threshold = 1.28 if ultra else 1.38
 	env.adjustment_brightness = 1.015 if level >= 2 else 1.0
-	env.adjustment_contrast = 1.095 if level >= 2 else 1.07
+	env.adjustment_contrast = 1.08 if level >= 2 else 1.06
 	env.adjustment_saturation = 1.05 if level >= 2 else 1.02
 	city.sun.shadow_bias = .018
 	city.sun.shadow_normal_bias = .85
 	city.sun.shadow_blur = 1.45 if level >= 2 else .68
-	city.sun.light_energy = 2.22 if level >= 2 else 2.10
+	city.sun.light_energy = 2.17 if level >= 2 else 2.06
 	city.sun.directional_shadow_split_1 = .072
 	city.sun.directional_shadow_split_2 = .196
 	city.sun.directional_shadow_split_3 = .48
@@ -155,6 +161,36 @@ func configure(city,level: int,advanced: bool) -> void:
 		lamp.light_indirect_energy = .8
 		lamp.shadow_enabled = false
 	city.get_node("Peatones").configure_shooter(blocks,level)
+	_configure_airborne(level, city.graphics.web)
+
+func _configure_airborne(level: int, web: bool) -> void:
+	var count: int = (AIRBORNE_WEB if web else AIRBORNE_NATIVE)[level]
+	if count > 0 and not is_instance_valid(airborne):
+		var particles := MultiMesh.new()
+		particles.mesh = QuadMesh.new()
+		particles.transform_format = MultiMesh.TRANSFORM_3D
+		particles.use_custom_data = true
+		particles.instance_count = int(AIRBORNE_NATIVE.back())
+		# Independent visual seed: does not consume any city or crowd randomness.
+		var seeds := RandomNumberGenerator.new()
+		seeds.seed = 187228
+		for i in particles.instance_count:
+			particles.set_instance_transform(i, Transform3D.IDENTITY)
+			particles.set_instance_custom_data(i, Color(seeds.randf(), seeds.randf(), seeds.randf(), seeds.randf()))
+		var material := ShaderMaterial.new()
+		material.shader = Airborne
+		airborne = MultiMeshInstance3D.new()
+		airborne.name = "ParticulasAmbiente"
+		airborne.material_override = material
+		airborne.multimesh = particles
+		airborne.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		airborne.ignore_occlusion_culling = true
+		# World-space vertex placement stays inside the playable district + fade.
+		airborne.custom_aabb = AABB(Vector3(-128, -1, -128), Vector3(256, 6, 256))
+		add_child(airborne)
+	if is_instance_valid(airborne):
+		airborne.multimesh.visible_instance_count = count
+		airborne.visible = count > 0
 
 func pane(cell: Vector2i,p: Vector3,size: Vector3,mat: String) -> void:
 	var x := size.x < size.z

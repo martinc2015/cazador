@@ -177,9 +177,18 @@ void vertex(){
 		VERTEX.x+=sign(VERTEX.x)*(.0015+.0025*speed_visual)*sin(gait_phase*2.+.4)*limb*move_amount;
 		if(shooter){
 			float reach=limb*smoothstep(.14,.27,abs(VERTEX.x));
-			VERTEX.z+=.017*reach*sign(VERTEX.x)*cos(gait_phase+.36);
-			VERTEX.x+=.006*head*sin(gait_phase-.36);
-			VERTEX.y+=.009*reach*sin(2.*gait_phase-.19);
+			// Counter-rotate the upper body against the supporting hip.
+			// Keep the phase, planted foot, root and down poses untouched.
+			float counter=.044*sin(gait_phase+.74+personality*.18)*upper*move_amount;
+			vec2 pivot=vec2(0.,-.015);
+			vec2 axis=vec2(cos(counter),sin(counter));
+			mat2 roll=mat2(axis,vec2(-axis.y,axis.x));
+			VERTEX.xz=roll*(VERTEX.xz-pivot)+pivot;
+			NORMAL.xz=roll*NORMAL.xz;
+			float swing=cos(gait_phase+.36);
+			VERTEX.z+=(.012+.011*speed_visual)*reach*sign(VERTEX.x)*swing*move_amount;
+			VERTEX.x+=.004*head*sin(gait_phase-.36)*move_amount;
+			VERTEX.y+=.007*reach*sin(2.*gait_phase-.19)*move_amount;
 		}
 	}
 	if(down){
@@ -267,9 +276,6 @@ void fragment(){
 	vec3 p=surface_pos;
 	float detail=low_detail?0.:1.0-smoothstep(5.0,13.0,length(VERTEX));
 	vec3 tint=tex.rgb;
-	if(use_pbr_maps){
-		tint = texture(atlas,UV,mip_bias).rgb;
-	}
 	vec3 micro=vec3(0.);
 	float grain=fract(52.982*fract(dot(floor(FRAGCOORD.xy)+floor(UV*4096.),vec2(.06711,.00584))));
 	float micro_noise=(grain-.5)*detail;
@@ -349,6 +355,15 @@ void fragment(){
 			tint*=.74+.26*smoothstep(1.48,1.56,p.y)+.26*(1.-smoothstep(1.37,1.48,p.y));
 			rough=clamp(.67-.095*micro.b-.09*face+.1*socket,.52,.82);
 			spec=.21;
+			if(portrait && detail>.01 && face>.01){
+				// Broad form first, fine surface tone only when the face fills pixels.
+				float cheek=1.-smoothstep(.18,1.0,length((vec2(abs(p.x),p.y)-vec2(.047,1.615))/vec2(.040,.027)));
+				float bridge=(1.-smoothstep(.012,.031,abs(p.x))) * smoothstep(1.608,1.638,p.y);
+				float temple=smoothstep(.041,.076,abs(p.x))*smoothstep(1.634,1.673,p.y);
+				float facial_detail=face*detail;
+				tint*=1.+facial_detail*(cheek*vec3(.058,.023,-.017)+bridge*vec3(.036,.030,.025)-temple*vec3(.034,.048,.047));
+				rough=clamp(rough+facial_detail*(.061*cheek-.043*bridge),.49,.84);
+			}
 			EMISSION+=tint*vec3(.084,.043,.032)*soft;
 			rim=.18;
 		}
@@ -511,14 +526,20 @@ void fragment(){
 		spec=mix(spec,.65,jewel);
 	}
 
-	if(shooter && portrait && fabric==1.){
-		float f=p.y*93.+p.x*29.+style;
-		float stitch=1.-smoothstep(.001,.003,abs(abs(p.x)-.142));
-		float stress=smoothstep(.0,.16,abs(p.x));
-		tint*=1.+detail*(.09*sin(f)*stress+.078*cos(f*.38)+stitch*.19);
+	if(shooter && portrait && fabric==1. && detail>.01){
+		float hem_side=abs(p.x) - .142;
+		float seam_width=max(.0013,fwidth(hem_side));
+		float seam=1.-smoothstep(seam_width,2.4*seam_width,abs(hem_side));
+		float stitch_phase=(p.y+.16*p.z)*161.;
+		float stitch=smoothstep(.16,.76,cos(stitch_phase))*(1.-smoothstep(.68,2.4,fwidth(stitch_phase)));
+		float stress=smoothstep(.055,.20,abs(p.x));
+		float fold_phase=(p.y+.34*abs(p.x))*76.+p.z*28.+style;
+		float fold=sin(fold_phase+.75*sin(fold_phase*.47));
+		float folds=fold*stress*(1.-smoothstep(.9,3.4,fwidth(fold_phase)));
+		tint*=1.+detail*(.10*folds+seam*(.13*stitch-.055));
 		float grazing=1.-clamp(dot(NORMAL,VIEW),0.,1.);
-		tint+=vec3(.021,.022,.024)*grazing*grazing;
-		rough=clamp(rough+.065*cos(f)*stress,.55,.95);
+		tint+=tint*(.045*detail)*grazing*grazing;
+		rough=clamp(rough+.056*detail*folds,.55,.95);
 	}
 	float rough_map = 1.0;
 	if(use_pbr_maps){

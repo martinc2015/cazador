@@ -136,6 +136,9 @@ func run() -> void:
 	await frames(3)
 	check(not paused and current_scene.has_node("Distrito/Accion"), "Reinicio directo al distrito")
 	print("PAUSA Y REINICIO: ", "OK" if failures == 0 else "ERROR")
+	current_scene.get_node("Musica").stop()
+	current_scene.get_node("Musica").stream = null
+	await create_timer(0.18).timeout
 	unload_current_scene()
 	await process_frame
 	await create_timer(0.16).timeout

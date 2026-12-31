@@ -10,10 +10,11 @@ func check(ok: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
-func wait_for_session() -> Node:
-	for i in range(180):
+func wait_for_session(previous: Node = null) -> Node:
+	var deadline := Time.get_ticks_msec() + 5000
+	while Time.get_ticks_msec() < deadline:
 		var scene := current_scene
-		if scene and scene.scene_file_path == "res://game_session.tscn" and scene.has_node("Distrito/Pausa"):
+		if scene and scene != previous and scene.scene_file_path == "res://game_session.tscn" and scene.has_node("Distrito/Pausa"):
 			return scene
 		await process_frame
 	return null
@@ -36,12 +37,14 @@ func run() -> void:
 	check(paused, "No entra en pausa")
 	hud._restart_game()
 	await process_frame
-	var new_session := await wait_for_session()
+	var new_session := await wait_for_session(session)
 	check(new_session != null and new_session != session and not paused, "Reiniciar no vuelve a DLC3 directamente")
 	if new_session:
 		check(new_session.has_node("Distrito/Accion"), "Reinicio cambia de modo")
 	if new_session:
 		new_session.get_node("Musica").stop()
+		new_session.get_node("Musica").stream = null
+		await create_timer(0.18).timeout
 		unload_current_scene()
 		await process_frame
 		await create_timer(0.1).timeout

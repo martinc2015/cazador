@@ -138,10 +138,20 @@ func _close_options() -> void:
 	else:
 		_resume()
 
+var restart_pending := false
+
 func _restart_game() -> void:
+	if restart_pending:
+		return
+	restart_pending = true
 	var music := get_parent().get_parent().get_node_or_null("Musica") as AudioStreamPlayer
 	if music:
+		# Godot 4.7 can retain an Ogg playback when unloading a paused
+		# stream in the same audio-mix cycle. Release it before changing scene.
+		music.stream_paused = false
 		music.stop()
+		music.stream = null
+		await get_tree().create_timer(0.18, true).timeout
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://direct_start.tscn")
 

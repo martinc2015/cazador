@@ -103,12 +103,10 @@ func run() -> void:
 	choose.pressed = true
 	action._unhandled_input(choose)
 	check(action.selected == 2 and action.launcher.visible and not action.blaster.visible,"Tecla 2 cambia al lanzador")
-	# Put one abstract practice crystal exactly at the existing visual endpoint.
-	var endpoint: Vector3 = player.camera.global_position - player.camera.global_basis.z*9.
-	var crystal: MeshInstance3D = action.launcher.tokens[0]
-	crystal.global_position = endpoint
+	# No floating practice markers; the visual pulse leaves game state alone.
 	var old_total: int = action.total
 	action._launch_pulse()
+	check(action.launch_sound.playing,"Sonido de salida independiente")
 	action.launcher.advance(.05)
 	check(action.launcher.charge > 0. and action.launcher.trail[0].visible,"Animación de recarga y estela activa")
 	check(action.launcher.active and action.launcher.orb.visible and action.launcher_cooldown > 0.0,"Pulso virtual visible y recarga activa")
@@ -116,13 +114,13 @@ func run() -> void:
 	check(not action.launcher.active and action.launcher.wave.visible and action.launcher_sound.playing,"Detonación arcade")
 	action._launch_pulse()
 	check(not action.launcher.active,"No repite durante recarga")
-	check(not crystal.visible and action.total == old_total,"El cristal se desvanece sin modificar el puntaje de personajes")
+	check(action.total == old_total and action.launcher.cloud.visible,"Explosión visual sin modificar el puntaje de personajes")
 	action.launcher.advance(2.3)
-	check(crystal.visible and action.launcher.charge == 0. and not action.launcher.prism_light.visible,"Retorno del cristal, aro y luz al reposo")
+	check(action.launcher.charge == 0. and not action.launcher.prism_light.visible and not action.launcher.flash_core.visible,"Recarga y luz al reposo")
 	action.launcher.set_detail(0)
-	check(action.launcher.sparks.amount == 8 and not action.launcher.prism_light.visible,"Presupuesto de partículas bajo sin luz")
+	check(action.launcher.sparks.amount == 10 and not action.launcher.prism_light.visible,"Presupuesto de partículas bajo sin luz")
 	action.launcher.set_detail(3)
-	check(action.launcher.sparks.amount == 26,"Presupuesto de partículas alto acotado")
+	check(action.launcher.sparks.amount == 38,"Presupuesto de partículas alto acotado")
 	var wheel := InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
 	wheel.pressed = true
@@ -133,7 +131,7 @@ func run() -> void:
 	action._unhandled_input(choose)
 	check(action.selected == 1,"Tecla 1 vuelve a ráfaga")
 	player.set_locked(false)
-	check(not action.launcher.wave.visible and not action.launcher_sound.playing,"Pausa limpia lanzador y sonido")
+	check(not action.launcher.wave.visible and not action.launcher_sound.playing and not action.launch_sound.playing,"Pausa limpia lanzador y sonido")
 	player.set_locked(true)
 	player.touch_mode = true
 	check(action.detail_for(true,2,false) == 1 and action.detail_for(true,0,true) == 0,"Límite gráfico móvil")

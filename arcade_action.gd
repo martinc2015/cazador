@@ -17,6 +17,7 @@ var blaster := preload("res://arcade_blaster.gd").new()
 var sound := AudioStreamPlayer.new()
 var impact_sound := AudioStreamPlayer.new()
 var launcher_sound := AudioStreamPlayer.new()
+var launch_sound := AudioStreamPlayer.new()
 var launcher := preload("res://arcade_launcher.gd").new()
 var selected := 1
 var launcher_cooldown := 0.0
@@ -80,6 +81,10 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	launcher_sound.volume_db = -9.0
 	launcher_sound.max_polyphony = 1
 	add_child(launcher_sound)
+	launch_sound.stream = preload("res://assets/audio/lanzamiento.wav")
+	launch_sound.volume_db = -8.0
+	launch_sound.max_polyphony = 1
+	add_child(launch_sound)
 	red_mat.vertex_color_use_as_albedo = true
 	red_mat.albedo_color = Color("#7a0d16")
 	red_mat.roughness = 0.92
@@ -212,6 +217,7 @@ func _control_changed(value: bool) -> void:
 		sound.stop()
 		impact_sound.stop()
 		launcher_sound.stop()
+		launch_sound.stop()
 		launcher.reset()
 	blaster.visible = value and selected == 1
 	launcher.visible = value and selected == 2
@@ -279,6 +285,7 @@ func _launch_pulse() -> void:
 	var at: Vector3 = player.camera.global_position
 	var end: Vector3 = at-player.camera.global_basis.z*9.0
 	launcher.launch(at-player.camera.global_basis.z*.5,end)
+	launch_sound.play()
 
 func _launch_flash(_at: Vector3) -> void:
 	# Non-graphic, visual-only arcade detonation.

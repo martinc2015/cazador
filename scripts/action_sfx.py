@@ -1,8 +1,5 @@
 """Create original short arcade effects (mono PCM; no external recording)."""
 from pathlib import Path
-import math
-import random
-import struct
 import wave
 import numpy as np
 from scipy.signal import butter, sosfilt
@@ -44,23 +41,32 @@ x = (.54*np.sin(phase)*np.exp(-t*43)
 finish("impacto.wav", x, t, .88)
 
 
-# Electronic crystal flare, entirely synthetic, with its own deterministic
-# source so earlier sounds cannot change its result.
-def crystal_wave(path):
-    rate = 32000
-    source = random.Random(284)
-    buf = bytearray()
-    previous = 0.
-    for i in range(20736):
-        t = i / rate
-        previous = .89 * previous + .11 * source.uniform(-1, 1)
-        env = min(1, t/.015) * math.exp(-8*t) * min(1, (.648-t)/.06)
-        low = math.sin(2*math.pi*(85*t + 18*(1-math.exp(-12*t))))
-        glint = math.sin(2*math.pi*(575*t - 260*t*t))
-        value = env * (1.25*previous + .31*low + .21*glint*(1-math.exp(-25*t)))
-        buf.extend(struct.pack('<h', int(max(-1, min(1, value))*30000)))
-    with wave.open(str(path), "wb") as f:
-        f.setparams((1, 2, rate, 0, 'NONE', 'not compressed'))
-        f.writeframes(buf)
+# Original stylized launch and detonation SFX, with independent sources.
+# No recorded weapons or real-world acoustic simulation.
+def arcade_burst(path, duration, seed, is_launch):
+    rate = 24000
+    gen = np.random.default_rng(seed)
+    t = np.arange(int(rate*duration))/rate
+    def band(lo, hi):
+        x = sosfilt(butter(2, [lo, hi], fs=rate, btype="bandpass", output="sos"), gen.standard_normal(len(t)))
+        return x/max(np.max(np.abs(x)), 1e-6)
+    if is_launch:
+        # Fast bass accent plus a short, airy tail.
+        body = .55*band(70,530)*np.exp(-t*11)
+        hiss = .36*band(350,4800)*np.exp(-t*15)
+        hit = .32*band(550,8500)*np.exp(-t*75)
+        x = body+hiss+hit
+    else:
+        # A wider arcade boom, bass and a rough decaying texture.
+        body = .68*band(45,380)*np.exp(-t*5.8)
+        hit = .44*band(250,6900)*np.exp(-t*36)
+        tail = .26*band(100,2500)*np.exp(-t*5)
+        x = body+hit+tail
+    x *= np.minimum(1,t/.001) * np.minimum(1,np.maximum(0,(t[-1]-t)/.055))
+    x *= .93/max(np.max(np.abs(x)),1e-6)
+    with wave.open(str(path),"wb") as f:
+        f.setparams((1,2,rate,0,"NONE","not compressed"))
+        f.writeframes(np.round(x*32767).astype("<i2").tobytes())
 
-crystal_wave(OUT / "onda.wav")
+arcade_burst(OUT/"lanzamiento.wav", .29, 1971, True)
+arcade_burst(OUT/"onda.wav", .76, 1972, False)

@@ -35,6 +35,12 @@ mat4 filtered_pose(int bone, float y){
 	vec2 dx=vec2(1./45.,0.);
 	return transpose(mat4(textureLod(stride,p,0.),textureLod(stride,p+dx,0.),textureLod(stride,p+2.*dx,0.),vec4(0,0,0,1)));
 }
+uniform highp sampler2D rag_pose : filter_nearest, repeat_disable;
+mat4 rag(int bone,int row){
+	const int part[15]=int[15](0,0,1,4,5,5,2,3,3,8,9,9,6,7,7);
+	int x=3*part[bone];
+	return transpose(mat4(texelFetch(rag_pose,ivec2(x,row),0),texelFetch(rag_pose,ivec2(x+1,row),0),texelFetch(rag_pose,ivec2(x+2,row),0),vec4(0,0,0,1)));
+}
 void vertex(){
 	// One coverage value for the whole walker, including eyes, hair and clothing.
 	float proximity=distance(CAMERA_POSITION_WORLD.xz,MODEL_MATRIX[3].xz)/length(MODEL_MATRIX[0].xyz);
@@ -191,7 +197,12 @@ void vertex(){
 			VERTEX.y+=.007*reach*sin(2.*gait_phase-.19)*move_amount;
 		}
 	}
-	if(down){
+	if(down && shooter && INSTANCE_CUSTOM.r < -0.5){
+		int id=int(round(-INSTANCE_CUSTOM.r))-1;
+		mat4 correction=rag(bones.x,id)*blend+rag(bones.y,id)*(1.-blend);
+		VERTEX=(correction*vec4(VERTEX,1.)).xyz;
+		NORMAL=normalize(mat3(correction)*NORMAL);
+	}else if(down){
 		// Packed hit code: whole 2.0 steps above the frozen phase (crowd.gd).
 		float hit_code=floor((-1.-INSTANCE_CUSTOM.g)*.5);
 		float hit_zone=floor(hit_code/10.);

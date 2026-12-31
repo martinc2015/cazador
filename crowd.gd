@@ -641,13 +641,28 @@ func route_at(i: int) -> Dictionary:
 		"lo":lo,"hi":hi,"speed":pace,"sign":sign_move,"region":region}
 
 # Sample by distance so that corners and detours preserve walking speed.
+func panic_pose(npc: Dictionary, standing: Transform3D) -> Transform3D:
+	var tilt := smoothstep(0.,.58,npc.trip)*smoothstep(0.,.16,float(npc.trip_start)-npc.trip)
+	standing.basis *= Basis(Vector3.RIGHT,-1.32*tilt-.12)
+	standing.origin.y += .13*tilt
+	return standing
+
 func _advance(npc: Dictionary, delta: float) -> void:
 	var curve: Curve2D = npc.curve
 	var speed_factor := clampf(float(npc.get("speed_factor",1.0)),0.0,1.0)
 	var eff_speed := float(npc.speed)*speed_factor
-	var travel := fmod(npc.travel + delta*eff_speed,npc.length)
+	var heading := 1.
+	if npc.has("panic"):
+		npc.panic -= delta
+		npc.trip = maxf(0.,npc.trip-delta)
+		heading = npc.escape
+		eff_speed *= 2.45 if npc.trip<=0. else float(npc.shove)
+		speed_factor = eff_speed/npc.speed
+		if npc.panic <= 0:
+			npc.erase("panic")
+	var travel := fposmod(npc.travel + heading*delta*eff_speed,npc.length)
 	var here := curve.sample_baked(travel)
-	var ahead := curve.sample_baked(fmod(travel+0.18,npc.length))
+	var ahead := curve.sample_baked(fposmod(travel+heading*0.18,npc.length))
 	var forward := (ahead-here).normalized()
 	var yaw := atan2(-forward.x,-forward.y)
 	var previous_yaw := float(npc.get("yaw",yaw))
@@ -689,17 +704,27 @@ func _physics_process(delta: float) -> void:
 	var skip_range_squared := (working_range+3.)*(working_range+3.)
 	for npc in walkers:
 		if defeated.has(npc.serial):
-			if active_falls.has(npc.serial) and npc.has("fall_sim"):
+			if npc.has("fall_sim"):
 				if _step_fall(npc,delta):
 					active_falls.erase(npc.serial)
 			var down_distance: float = npc.render_pos.distance_squared_to(target)
+			if npc.has("rag") and down_distance<31.*31. and npc.rest_pose.origin.y<1.:
+				var cell := _spatial_cell(npc.render_pos)
+				if not space_grid.has(cell):
+					if space_bin_count == space_bins.size():
+						space_bins.append([])
+					var bin := space_bins[space_bin_count]
+					bin.clear()
+					space_bin_count += 1
+					space_grid[cell] = bin
+				space_grid[cell].append(npc)
 			if down_distance <= draw_range_squared:
 				if down_distance <= (sight_range + 2.0)*(sight_range + 2.0):
 					down_nearby.append(npc)
 				npc.lod = 0 if down_distance < lod_distances.x*lod_distances.x else (1 if down_distance < lod_distances.y*lod_distances.y else 2)
 				in_range.append(npc)
 			continue
-		if shooter and not npc.has("reaction") and not npc.has("limp_legs"):
+		if shooter and not npc.has("panic") and not npc.has("reaction") and not npc.has("limp_legs"):
 			# Keep time on distant routes without evaluating both curve samples
 			# at 60 Hz. Catch up before the separation grid or a camera jump.
 			var serial: int = npc.serial
@@ -800,6 +825,9 @@ func _physics_process(delta: float) -> void:
 		if defeated.has(npc.serial):
 			continue
 		npc.render_pos = npc.route_pos + npc.space_offset
+		if npc.has("panic") and npc.trip>0.:
+			var push := smoothstep(0.,.22,float(npc.trip_start)-npc.trip)*smoothstep(0.,.65,npc.trip)
+			npc.render_pos = npc.route_pos+Vector2(npc.space_offset+npc.blast_offset*push).limit_length(Paths.SIDESTEP)
 		npc.floor_y = surface_height(npc.render_pos)
 
 static func _spatial_cell(pos: Vector2) -> Vector2i:
@@ -819,6 +847,11 @@ func _separation(npc: Dictionary) -> Vector2:
 		for other in neighbors:
 			var other_serial: int = other.serial
 			if serial == other_serial:
+				continue
+			if other.has("rag"):
+				var gap: Vector2 = here-other.render_pos
+				if gap.length_squared()<1.96:
+					push += gap.normalized()*(1.4-gap.length())
 				continue
 			var away: Vector2 = here - other.route_pos
 			var distance_squared := away.length_squared()
@@ -902,6 +935,8 @@ func _process(delta: float) -> void:
 				continue
 		elif npc.lod != 0 and not planes.is_empty():
 			var center := Vector3(here.x, float(npc.floor_y)+1.05, here.y)
+			if npc.has("rag"):
+				center = npc.rest_pose * Vector3.UP
 			if _outside_view(center, planes):
 				continue
 		_push_visible(npc, here, npc.lod)
@@ -942,6 +977,9 @@ func _push_visible(npc: Dictionary, here: Vector2, level: int) -> void:
 		var rest := 0.28 if phase < 0.5 else 0.78
 		var code := int((npc.get("fall_plan",{}) as Dictionary).get("code",0)) if npc.has("fall_plan") else 0
 		gait.g = -1.0-lerpf(phase,rest,smoothstep(0.06,0.65,t))-2.0*float(code)
+		if npc.has("rag"):
+			gait.r = -1.-float(npc.serial)
+			gait.g = -1.-phase
 		# Include the horizontal figure in this batch's culling bounds.
 		batch_bounds[style] = batch_bounds[style].merge(AABB(origin-Vector3(2.0,0.2,2.0),Vector3(4.0,2.6,4.0)))
 	elif npc.has("reaction"):
@@ -956,6 +994,10 @@ func _push_visible(npc: Dictionary, here: Vector2, level: int) -> void:
 		var sway := 0.055*clampf(float(npc.limp_legs),0.0,1.0)*sin(TAU*limp_phase)
 		rot = Basis(Vector3.UP,npc.yaw)*Basis(Vector3(0,0,1),sway)
 		rot = rot.scaled_local(Vector3(npc.wide,npc.tall,npc.wide))
+	if npc.has("panic") and gait.g >= 0.:
+		var pose := panic_pose(npc,Transform3D(rot,origin))
+		rot = pose.basis
+		origin = pose.origin
 	if gait.g >= 0.0 and npc.has("stride_phase"):
 		# Repack the phase seed so the shader stride matches the accumulator
 		# (and therefore the wound travel speed) exactly.

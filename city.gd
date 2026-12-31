@@ -171,6 +171,8 @@ func build_materials() -> void:
 	material("leaf3", "#718466", 0.0, 0.95)
 	material("wood", "#715443", 0.0, 0.9)
 
+var blast_surfaces := {}
+
 func shape(pos: Vector3, size: Vector3, mat: String, spin := 0.0, form := "box") -> void:
 	# The only spheres are tree crowns, circular in the horizontal plane.
 	pedestrian_paths.register(pos,size,spin if form == "box" else 0.0)
@@ -188,6 +190,21 @@ func shape(pos: Vector3, size: Vector3, mat: String, spin := 0.0, form := "box")
 			batches[key] = [mat, form, []]
 		var basis := Basis(Vector3.UP, spin).scaled_local(size)
 		batches[key][2].append(Transform3D(basis, pos))
+	# Horizontal surfaces omitted by eye-level visibility proxies. Layer 8
+	# supports debris and bodies without adding steps to player movement.
+	if district and (mat in ["walk","curb","rail"] or (mat=="steel" and size.x>10.) or (mat=="trim" and pos.y>2. and size.y>.14 and size.z>1. and size.x>1.)):
+		if not blast_surfaces.has(cell):
+			var surface := StaticBody3D.new()
+			surface.collision_layer = 8
+			surface.collision_mask = 0
+			add_child(surface)
+			blast_surfaces[cell] = surface
+		var plane := CollisionShape3D.new()
+		plane.shape = BoxShape3D.new()
+		plane.shape.size = size
+		plane.position = pos
+		plane.rotation.y = spin
+		blast_surfaces[cell].add_child(plane)
 	# Street furniture and facade details are rendered without player collisions.
 	# Only boxes crossing a possible eye-to-waist ray need a query shape.
 	if form != "sphere" and pos.y + size.y*0.5 >= 0.93 and pos.y - size.y*0.5 <= 2.0 and minf(size.x,size.z) < 3.0:

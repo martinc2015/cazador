@@ -41,9 +41,26 @@ def smoke(folder):
                 page.on("console", console)
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
-                page.wait_for_function("window.cazandoCityReady === true", timeout=60000)
+                for _ in range(120):
+                    if page.evaluate("!!(window.cazandoMenuReady || window.cazandoCityReady)"):
+                        break
+                    page.wait_for_timeout(500)
+                if not page.evaluate("window.cazandoCityReady"):
+                    page.locator("canvas").first.focus()
+                    page.keyboard.press("Enter")
+                for _ in range(120):
+                    if page.evaluate("!!window.cazandoCityReady"):
+                        break
+                    page.wait_for_timeout(500)
+                assert page.evaluate("!!window.cazandoCityReady"), "District did not load"
                 page.wait_for_timeout(1200)
                 assert page.title() == "Cazador", page.title()
+                page.mouse.click(640, 360)
+                page.keyboard.press("2")
+                page.wait_for_timeout(650)
+                page.mouse.down()
+                page.wait_for_timeout(1800)
+                page.mouse.up()
                 page.screenshot(path=str(folder.parent / "web-dlc3.png"))
                 print("WEB DLC3 READY", page.evaluate("window.cazandoLoadTimings"), flush=True)
             finally:

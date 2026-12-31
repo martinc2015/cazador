@@ -16,7 +16,9 @@ var hit := 0.0
 var blaster := preload("res://arcade_blaster.gd").new()
 var sound := AudioStreamPlayer.new()
 var impact_sound := AudioStreamPlayer.new()
-var launcher_sound := AudioStreamPlayer.new()
+var launcher_sound := AudioStreamPlayer3D.new()
+var tails: Array[AudioStreamPlayer3D] = []
+var blast_bus := -1
 var launch_sound := AudioStreamPlayer.new()
 var launcher := preload("res://arcade_launcher.gd").new()
 var selected := 1
@@ -77,11 +79,28 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	impact_sound.max_polyphony = 3
 	impact_sound.volume_db = -12.0
 	add_child(impact_sound)
-	launcher_sound.stream = preload("res://assets/audio/onda.wav")
+	launcher_sound.stream = preload("res://assets/audio/blast.wav")
 	launcher_sound.volume_db = -9.0
-	launcher_sound.max_polyphony = 1
-	add_child(launcher_sound)
-	launch_sound.stream = preload("res://assets/audio/lanzamiento.wav")
+	launcher_sound.unit_size = 11.
+	# Keep each tail anchored at its own impact. Leave the music and
+	# machine gun buses alone, including when entering/leaving the scene.
+	if not OS.has_feature("web"):
+		blast_bus = AudioServer.bus_count
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(blast_bus,"CazadorBlast")
+		var limiter := AudioEffectLimiter.new()
+		limiter.ceiling_db = -4.
+		AudioServer.add_bus_effect(blast_bus,limiter)
+		launch_sound.bus = "CazadorBlast"
+	for i in 5:
+		var tail := launcher_sound if i==0 else AudioStreamPlayer3D.new()
+		tail.stream = launcher_sound.stream
+		tail.volume_db = -9.
+		tail.unit_size = 11.
+		tail.bus = launch_sound.bus
+		crowd.add_child(tail)
+		tails.append(tail)
+	launch_sound.stream = preload("res://assets/audio/ignition.wav")
 	launch_sound.volume_db = -8.0
 	launch_sound.max_polyphony = 1
 	add_child(launch_sound)
@@ -125,12 +144,19 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	player.camera.add_child(blaster)
 	blaster.setup(player)
 	launcher.charge_duration = LAUNCHER_DELAY
-	launcher.setup(player.camera,crowd)
+	launcher.setup(player.camera,crowd,self)
+	launcher.jet.bus = launch_sound.bus
+	for voice in launcher.fx.sounds:
+		voice.bus = launch_sound.bus
 	launcher.burst_finished.connect(_launch_flash)
 	_update_quality()
 	overlay.draw.connect(_draw_hud)
 	player.state_changed.connect(_control_changed)
 	_control_changed(player.locked)
+
+func _exit_tree():
+	if blast_bus>=0 and AudioServer.get_bus_index("CazadorBlast")==blast_bus:
+		AudioServer.remove_bus(blast_bus)
 
 func _prewarm_fx() -> void:
 	# Warm shaders/material paths without leaving pool entries that tests count.
@@ -188,11 +214,11 @@ static func detail_for(touch: bool, level: int, economy: bool) -> int:
 
 func _update_quality() -> void:
 	var next := detail_for(player.touch_mode,graphics.level,graphics.mobile_economy)
+	launcher.set_detail(next if player.touch_mode else graphics.level)
 	if next == detail:
 		return
 	detail = next
 	blaster.set_detail(detail)
-	launcher.set_detail(detail)
 	if _fx_warmed:
 		_reserve_fx()
 	while effects.size() > BURST_LIMITS[detail]:
@@ -216,7 +242,8 @@ func _control_changed(value: bool) -> void:
 	if not value:
 		sound.stop()
 		impact_sound.stop()
-		launcher_sound.stop()
+		for tail in tails:
+			tail.stop()
 		launch_sound.stop()
 		launcher.reset()
 	blaster.visible = value and selected == 1
@@ -234,8 +261,9 @@ func _physics_process(delta: float) -> void:
 	_update_quality()
 	clock = maxf(0.0,clock-delta)
 	launcher_cooldown = maxf(0.,launcher_cooldown-delta)
+	var fading := launcher.glare>0.
 	launcher.advance(delta)
-	if selected == 2:
+	if selected == 2 or fading or launcher.glare>0.:
 		overlay.queue_redraw()
 	if muzzle_light_t > 0.0:
 		muzzle_light_t = maxf(0.0,muzzle_light_t-delta)
@@ -281,17 +309,36 @@ func _launch_pulse() -> void:
 	if not player.locked or player.options_open or launcher_cooldown > 0.0 or launcher.active:
 		return
 	launcher_cooldown = LAUNCHER_DELAY
-	# A fixed-speed fantasy pulse in game space, not real weapon physics.
-	var at: Vector3 = player.camera.global_position
-	var end: Vector3 = at-player.camera.global_basis.z*9.0
-	launcher.launch(at-player.camera.global_basis.z*.5,end)
+	shots += 1
+	launch_sound.pitch_scale = randf_range(.92,1.07)
 	launch_sound.play()
+	launcher.launch()
 
-func _launch_flash(_at: Vector3) -> void:
-	# Non-graphic, visual-only arcade detonation.
+func _launch_flash(at: Vector3) -> void:
+	launcher_sound = tails.pop_front()
+	tails.append(launcher_sound)
+	launcher_sound.global_position = at
+	launcher_sound.pitch_scale = randf_range(.89,1.06)
 	launcher_sound.play()
-	flash = PULSE
 	overlay.queue_redraw()
+
+func _spray(at: Vector3,v: Vector3,serial: int):
+	_burst(at,true)
+	var p := effects.back() as CPUParticles3D
+	p.direction = v.normalized()+Vector3.UP*.25
+	p.initial_velocity_max = clampf(v.length()*.66,4.,10.)
+	var surface: Dictionary = launcher.blast.ray(at,at+v.normalized()*3.5+Vector3.DOWN*1.3)
+	if surface:
+		launcher.fx.mark(surface.position,surface.normal,randf_range(.54,1.36),true)
+	var ground: Dictionary = launcher.blast.ray(at,at+Vector3.DOWN*2.)
+	if ground:
+		_mark(ground.position+ground.normal*.015,serial)
+
+func _body_hit(at: Vector3,v: Vector3,serial: int):
+	var wall := absf(v.normalized().y)<.52
+	var sample := preload("res://assets/audio/masonry.wav") if wall else preload("res://assets/audio/landing.wav")
+	launcher.fx.play(at,sample,clampf(-34.+v.length(),-29.,-18.))
+	_spray(at,v,serial+crowd.walkers.size())
 
 func _target_pose(npc: Dictionary) -> Array[Vector3]:
 	if crowd.defeated.has(npc.serial):
@@ -324,7 +371,7 @@ func candidate() -> Dictionary:
 			var box := Rect2(h,Vector2.ZERO).expand(f).expand(camera.unproject_position(point)).grow_individual(width,4,width,4)
 			if not box.has_point(center):
 				continue
-		var ray := PhysicsRayQueryParameters3D.create(camera.global_position,point)
+		var ray := PhysicsRayQueryParameters3D.create(camera.global_position,point,3)
 		ray.exclude = [player.get_rid()]
 		if not player.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			continue
@@ -362,7 +409,7 @@ func shoot() -> void:
 		_mark(stain,npc.serial)
 	elif detail>0:
 		var start: Vector3 = player.camera.global_position
-		var ray := PhysicsRayQueryParameters3D.create(start,start-player.camera.global_basis.z*RANGE)
+		var ray := PhysicsRayQueryParameters3D.create(start,start-player.camera.global_basis.z*RANGE,3)
 		ray.exclude = [player.get_rid()]
 		var contact := player.get_world_3d().direct_space_state.intersect_ray(ray)
 		if not contact.is_empty():
@@ -562,6 +609,10 @@ func _draw_hud() -> void:
 	else:
 		var label := "1 · RÁFAGA" if selected == 1 else ("2 · RECARGA" if launcher_cooldown > 0.0 else "2 · LANZADOR")
 		overlay.draw_string(font,origin+Vector2(146,48),label,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#ffbd68"))
+	if launcher.glare>0.:
+		overlay.draw_rect(Rect2(Vector2.ZERO,overlay.size),Color(1.,.84,.56,launcher.glare))
+	if selected==2:
+		return
 	var energy := flash/PULSE
 	for direction in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 		var inner: Vector2 = center+direction*(5+energy*4)

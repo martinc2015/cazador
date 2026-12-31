@@ -36,9 +36,19 @@ func run() -> void:
 		ok = ok and city.player.options_open and not city.player.locked
 		ok = ok and graphics.read_level() == level and graphics.level == level
 		ok = ok and crowd.walkers.size() == 900 and crowd.batches.size() == 120
-		ok = ok and crowd.lod_distances == graphics.WINDOWS[level][7]
-		ok = ok and city.sun.directional_shadow_max_distance == graphics.WINDOWS[level][1]
-		ok = ok and city.environment.ssao_enabled == (level >= 2 and RenderingServer.get_current_rendering_method() == "forward_plus")
+		# District overrides the base desktop preset in Forward+.
+		var advanced := RenderingServer.get_current_rendering_method()=="forward_plus"
+		var lod: Vector3 = graphics.WINDOWS[level][7]
+		var shadow: float = graphics.WINDOWS[level][1]
+		if advanced and level>=2:
+			lod = Vector3(8,28,82) if level==2 else Vector3(12,36,96)
+			shadow = 104. if level==2 else 136.
+		ok = ok and crowd.lod_distances == lod
+		ok = ok and city.sun.directional_shadow_max_distance == shadow
+		ok = ok and city.environment.ssao_enabled == (level>=1 and advanced)
+		var action = city.get_node("Accion")
+		action._update_quality()
+		ok = ok and action.launcher.fx.quality==level
 		ok = ok and crowd.shared_material.get_shader_parameter("mip_bias") == graphics.WINDOWS[level][6]
 		ok = ok and city.lamps[0].visible == (level > 0)
 		ok = check_airborne(city.district.airborne, [0, 34, 64, 88][level]) and ok

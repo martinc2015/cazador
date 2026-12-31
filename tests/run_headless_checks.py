@@ -16,7 +16,7 @@ if __name__ == "__main__":
     failed = []
     checks = [
         ("direct_start", []), ("humanoid_conversion", []), ("dlc3_catalog", []),
-        ("hitbox_animation_sync", []), ("dlc3", []), ("reactions", []),
+        ("hitbox_animation_sync", []), ("dlc3", []), ("blast", []), ("reactions", []),
         ("graphics", []),
         ("smoke", []), ("controles", ["--", "--partida"]),
         ("navigation", []), ("skins_gallery", []),

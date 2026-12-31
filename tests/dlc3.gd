@@ -50,6 +50,8 @@ func run() -> void:
 	check(action.total == 1 and crowd.defeated.has(npc.serial),"Impacto y personaje caído")
 	check(action.flash > 0.0 and action.hit > 0.0 and action.effects.size() == 1 and action.marks.size() == 1,"Pulso e impacto")
 	check(action.sound.stream is AudioStreamWAV and action.sound.max_polyphony == 3 and action.sound.playing,"Muestra de disparo limitada")
+	check(action.impact_sound.stream is AudioStreamWAV and action.impact_sound.max_polyphony == 3 and action.impact_sound.playing,"Muestra diferenciada de impacto")
+	check(action.impact_sound.stream != action.sound.stream,"Muestras de audio independientes")
 	var initial: Transform3D = crowd._fall_pose(npc,0.0)
 	var falling: Transform3D = crowd._fall_pose(npc,0.52)
 	var landed: Transform3D = crowd._fall_pose(npc,1.0)
@@ -59,7 +61,7 @@ func run() -> void:
 		action.shoot()
 	check(action.shots == 51 and action.total == 1,"Munición infinita sin doble conteo")
 	player.set_locked(false)
-	check(not action.sound.playing and action.flash == 0.0 and action.hit == 0.0 and not action.visible,"Pausa limpia los efectos")
+	check(not action.sound.playing and not action.impact_sound.playing and action.flash == 0.0 and action.hit == 0.0 and not action.visible,"Pausa limpia los efectos")
 	action.shoot()
 	check(action.shots == 51,"No dispara pausado")
 	var touch = preload("res://touch_controls.gd").new()
@@ -94,6 +96,32 @@ func run() -> void:
 	action._physics_process(0.3)
 	check(action.shots == 54 and action.flash == 0.0,"No dispara sin control")
 	player.set_locked(true)
+	# Switching in desktop mode preserves the previous tool and its timer.
+	player.touch_mode = false
+	var choose := InputEventKey.new()
+	choose.physical_keycode = KEY_2
+	choose.pressed = true
+	action._unhandled_input(choose)
+	check(action.selected == 2 and action.launcher.visible and not action.blaster.visible,"Tecla 2 cambia al lanzador")
+	action._launch_pulse()
+	check(action.launcher.active and action.launcher.orb.visible and action.launcher_cooldown > 0.0,"Pulso virtual visible y recarga activa")
+	action.launcher.advance(.34)
+	check(not action.launcher.active and action.launcher.wave.visible and action.launcher_sound.playing,"Detonación arcade")
+	action._launch_pulse()
+	check(not action.launcher.active,"No repite durante recarga")
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel.pressed = true
+	action._unhandled_input(wheel)
+	check(action.selected == 1 and action.blaster.visible and not action.launcher.visible,"Ruedita vuelve a ráfaga")
+	action._unhandled_input(choose)
+	choose.physical_keycode = KEY_1
+	action._unhandled_input(choose)
+	check(action.selected == 1,"Tecla 1 vuelve a ráfaga")
+	player.set_locked(false)
+	check(not action.launcher.wave.visible and not action.launcher_sound.playing,"Pausa limpia lanzador y sonido")
+	player.set_locked(true)
+	player.touch_mode = true
 	check(action.detail_for(true,2,false) == 1 and action.detail_for(true,0,true) == 0,"Límite gráfico móvil")
 	check(action.detail_for(false,2,false) == 3 and action.detail_for(false,0,false) == 0,"Perfiles gráficos de escritorio")
 	player.touch_mode = false

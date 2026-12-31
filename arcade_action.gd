@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Optional fictional arcade mode. No real-world weapon simulation.
 const RANGE := 18.0
 const STEP := 0.115
+const LAUNCHER_DELAY := 1.15
 # Economy / mobile / desktop medium / desktop high. Both the burst pools
 # and the number of particles per burst are capped.
 const BURST_LIMITS := [4,5,7,9]
@@ -14,6 +15,12 @@ const CONFIRM := 0.18
 var hit := 0.0
 var blaster := preload("res://arcade_blaster.gd").new()
 var sound := AudioStreamPlayer.new()
+var impact_sound := AudioStreamPlayer.new()
+var launcher_sound := AudioStreamPlayer.new()
+var launcher := preload("res://arcade_launcher.gd").new()
+var selected := 1
+var launcher_cooldown := 0.0
+var _sfx_variant := 0
 var graphics: Graphics
 var detail := 0
 var player: CharacterBody3D
@@ -60,11 +67,19 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	graphics = settings
 	sight = preload("res://pedestrian_sight.gd").new(crowd)
 	layer = 1
-	# One short Sound sample, with at most three overlapping tails.
+	# Short original arcade effects with bounded overlapping tails.
 	sound.stream = load("res://assets/audio/pulso.wav")
 	sound.max_polyphony = 3
 	sound.volume_db = -7.0
 	add_child(sound)
+	impact_sound.stream = preload("res://assets/audio/impacto.wav")
+	impact_sound.max_polyphony = 3
+	impact_sound.volume_db = -12.0
+	add_child(impact_sound)
+	launcher_sound.stream = preload("res://assets/audio/onda.wav")
+	launcher_sound.volume_db = -9.0
+	launcher_sound.max_polyphony = 1
+	add_child(launcher_sound)
 	red_mat.vertex_color_use_as_albedo = true
 	red_mat.albedo_color = Color("#7a0d16")
 	red_mat.roughness = 0.92
@@ -104,6 +119,8 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	add_child(overlay)
 	player.camera.add_child(blaster)
 	blaster.setup(player)
+	launcher.setup(player.camera,crowd)
+	launcher.burst_finished.connect(_launch_flash)
 	_update_quality()
 	overlay.draw.connect(_draw_hud)
 	player.state_changed.connect(_control_changed)
@@ -191,7 +208,11 @@ func _control_changed(value: bool) -> void:
 		muzzle_light.light_energy = 0.0
 	if not value:
 		sound.stop()
-	blaster.visible = value
+		impact_sound.stop()
+		launcher_sound.stop()
+		launcher.reset()
+	blaster.visible = value and selected == 1
+	launcher.visible = value and selected == 2
 	blaster.reset()
 	if is_instance_valid(overlay):
 		overlay.queue_redraw()
@@ -204,6 +225,10 @@ func _physics_process(delta: float) -> void:
 		return
 	_update_quality()
 	clock = maxf(0.0,clock-delta)
+	launcher_cooldown = maxf(0.,launcher_cooldown-delta)
+	launcher.advance(delta)
+	if selected == 2:
+		overlay.queue_redraw()
 	if muzzle_light_t > 0.0:
 		muzzle_light_t = maxf(0.0,muzzle_light_t-delta)
 		muzzle_light.light_energy = .82 * (muzzle_light_t / LIGHT_TIME)
@@ -214,8 +239,50 @@ func _physics_process(delta: float) -> void:
 		overlay.queue_redraw()
 	var firing: bool = player.touch_mode or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 	if firing and clock <= 0.0:
-		clock = STEP
-		shoot()
+		if selected == 1:
+			clock = STEP
+			shoot()
+		else:
+			_launch_pulse()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_instance_valid(player) or not player.locked or player.options_open or player.touch_mode:
+		return
+	var next := 0
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_1:
+			next = 1
+		elif event.physical_keycode == KEY_2:
+			next = 2
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		next = 3-selected
+	if next != 0:
+		select_tool(next)
+		get_viewport().set_input_as_handled()
+
+func select_tool(next: int) -> void:
+	if next != selected and next in [1,2]:
+		selected = next
+		flash = 0.0
+		blaster.reset()
+		blaster.visible = player.locked and selected == 1
+		launcher.visible = player.locked and selected == 2
+		overlay.queue_redraw()
+
+func _launch_pulse() -> void:
+	if not player.locked or player.options_open or launcher_cooldown > 0.0 or launcher.active:
+		return
+	launcher_cooldown = LAUNCHER_DELAY
+	# A fixed-speed fantasy pulse in game space, not real weapon physics.
+	var at: Vector3 = player.camera.global_position
+	var end: Vector3 = at-player.camera.global_basis.z*9.0
+	launcher.launch(at-player.camera.global_basis.z*.5,end)
+
+func _launch_flash(_at: Vector3) -> void:
+	# Non-graphic, visual-only arcade detonation.
+	launcher_sound.play()
+	flash = PULSE
+	overlay.queue_redraw()
 
 func _target_pose(npc: Dictionary) -> Array[Vector3]:
 	if crowd.defeated.has(npc.serial):
@@ -261,6 +328,9 @@ func shoot() -> void:
 		return
 	shots += 1
 	flash = PULSE
+	# Deterministic audio-only variation, independent of gameplay randomness.
+	_sfx_variant = (_sfx_variant + 1) % 5
+	sound.pitch_scale = [0.97,1.02,0.99,1.04,1.0][_sfx_variant]
 	sound.play()
 	_spawn_muzzle_light(blaster.fire())
 	var npc := candidate()
@@ -274,6 +344,8 @@ func shoot() -> void:
 		if first:
 			total += 1
 		hit = CONFIRM
+		impact_sound.pitch_scale = [1.0,0.96,1.03,0.98,1.01][_sfx_variant]
+		impact_sound.play()
 		_burst(point,bool(result.already_down))
 		var feet := Vector3(npc.render_pos.x,npc.floor_y+0.016,npc.render_pos.y)
 		var on_ground: bool = first or bool(result.already_down)
@@ -466,7 +538,7 @@ func _draw_hud() -> void:
 	var origin := Vector2(24,overlay.size.y-88)
 	if player.touch_mode:
 		origin.y = 72
-	var width := 172. if not player.touch_mode else 220.
+	var width := 247. if not player.touch_mode else 220.
 	overlay.draw_rect(Rect2(origin,Vector2(width,62)),Color("#101820e3"))
 	overlay.draw_rect(Rect2(origin,Vector2(3,62)),Color("#ffba61"))
 	overlay.draw_string(font,origin+Vector2(17,21),"DLC3     /     DISTRITO  01",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#cad5da"))
@@ -478,6 +550,9 @@ func _draw_hud() -> void:
 	overlay.draw_string(font,origin+Vector2(117,51),"KO",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color.WHITE)
 	if player.touch_mode:
 		overlay.draw_string(font,origin+Vector2(157,48),"AUTO",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#ffbd68"))
+	else:
+		var label := "1 · RÁFAGA" if selected == 1 else ("2 · RECARGA" if launcher_cooldown > 0.0 else "2 · LANZADOR")
+		overlay.draw_string(font,origin+Vector2(146,48),label,HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#ffbd68"))
 	var energy := flash/PULSE
 	for direction in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 		var inner: Vector2 = center+direction*(5+energy*4)

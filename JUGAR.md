@@ -13,6 +13,7 @@ Juego de acción arcade en primera persona. Arranca directamente en el distrito,
 - WASD o flechas para caminar; ratón para mirar.
 - Shift para correr, Ctrl o C para agacharte y Espacio para saltar.
 - Esc abre la pausa; F2 permite elegir la calidad gráfica.
+- En PC, 1 selecciona la ráfaga y 2 el lanzador arcade de pulsos visuales; la ruedita alterna ambos. En la partida, el indicador muestra la recarga del lanzador. En opciones, las teclas numéricas conservan su función de calidad gráfica.
 - En el navegador, hacé clic si necesitás activar el ratón y el audio.
 - En la pausa podés continuar, configurar o reiniciar la partida.
 

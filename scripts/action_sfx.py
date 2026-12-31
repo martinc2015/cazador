@@ -1,5 +1,8 @@
 """Create original short arcade effects (mono PCM; no external recording)."""
 from pathlib import Path
+import math
+import random
+import struct
 import wave
 import numpy as np
 from scipy.signal import butter, sosfilt
@@ -40,9 +43,24 @@ x = (.54*np.sin(phase)*np.exp(-t*43)
      + .22*noise(t, 420, 1800)*np.exp(-t*74))
 finish("impacto.wav", x, t, .88)
 
-t = np.arange(int(RATE*.32)) / RATE
-phase = 2*np.pi*(55*t + 35*(1-np.exp(-16*t))/16)
-x = (.55*np.sin(phase)*np.exp(-t*17)
-     + .48*noise(t, 130, 2200)*np.exp(-t*22)
-     + .17*noise(t, 650, 5200)*np.exp(-t*55))
-finish("onda.wav", x, t, .87)
+
+# Electronic crystal flare, entirely synthetic, with its own deterministic
+# source so earlier sounds cannot change its result.
+def crystal_wave(path):
+    rate = 32000
+    source = random.Random(284)
+    buf = bytearray()
+    previous = 0.
+    for i in range(20736):
+        t = i / rate
+        previous = .89 * previous + .11 * source.uniform(-1, 1)
+        env = min(1, t/.015) * math.exp(-8*t) * min(1, (.648-t)/.06)
+        low = math.sin(2*math.pi*(85*t + 18*(1-math.exp(-12*t))))
+        glint = math.sin(2*math.pi*(575*t - 260*t*t))
+        value = env * (1.25*previous + .31*low + .21*glint*(1-math.exp(-25*t)))
+        buf.extend(struct.pack('<h', int(max(-1, min(1, value))*30000)))
+    with wave.open(str(path), "wb") as f:
+        f.setparams((1, 2, rate, 0, 'NONE', 'not compressed'))
+        f.writeframes(buf)
+
+crystal_wave(OUT / "onda.wav")

@@ -119,6 +119,7 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	add_child(overlay)
 	player.camera.add_child(blaster)
 	blaster.setup(player)
+	launcher.charge_duration = LAUNCHER_DELAY
 	launcher.setup(player.camera,crowd)
 	launcher.burst_finished.connect(_launch_flash)
 	_update_quality()
@@ -186,6 +187,7 @@ func _update_quality() -> void:
 		return
 	detail = next
 	blaster.set_detail(detail)
+	launcher.set_detail(detail)
 	if _fx_warmed:
 		_reserve_fx()
 	while effects.size() > BURST_LIMITS[detail]:

@@ -103,12 +103,26 @@ func run() -> void:
 	choose.pressed = true
 	action._unhandled_input(choose)
 	check(action.selected == 2 and action.launcher.visible and not action.blaster.visible,"Tecla 2 cambia al lanzador")
+	# Put one abstract practice crystal exactly at the existing visual endpoint.
+	var endpoint: Vector3 = player.camera.global_position - player.camera.global_basis.z*9.
+	var crystal: MeshInstance3D = action.launcher.tokens[0]
+	crystal.global_position = endpoint
+	var old_total: int = action.total
 	action._launch_pulse()
+	action.launcher.advance(.05)
+	check(action.launcher.charge > 0. and action.launcher.trail[0].visible,"Animación de recarga y estela activa")
 	check(action.launcher.active and action.launcher.orb.visible and action.launcher_cooldown > 0.0,"Pulso virtual visible y recarga activa")
 	action.launcher.advance(.34)
 	check(not action.launcher.active and action.launcher.wave.visible and action.launcher_sound.playing,"Detonación arcade")
 	action._launch_pulse()
 	check(not action.launcher.active,"No repite durante recarga")
+	check(not crystal.visible and action.total == old_total,"El cristal se desvanece sin modificar el puntaje de personajes")
+	action.launcher.advance(2.3)
+	check(crystal.visible and action.launcher.charge == 0. and not action.launcher.prism_light.visible,"Retorno del cristal, aro y luz al reposo")
+	action.launcher.set_detail(0)
+	check(action.launcher.sparks.amount == 8 and not action.launcher.prism_light.visible,"Presupuesto de partículas bajo sin luz")
+	action.launcher.set_detail(3)
+	check(action.launcher.sparks.amount == 26,"Presupuesto de partículas alto acotado")
 	var wheel := InputEventMouseButton.new()
 	wheel.button_index = MOUSE_BUTTON_WHEEL_UP
 	wheel.pressed = true

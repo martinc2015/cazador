@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync, mkdirSync, cpSync, unlinkSync, readdirSync
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { splitDistrict } from "./split_pck.mjs";
+import { readPack, splitDistrict } from "./split_pck.mjs";
 import { brotliCompressSync, brotliDecompressSync, constants } from "node:zlib";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -37,6 +37,11 @@ replace("__CAZANDO_COMPACT__",filename);
 replace("__CAZANDO_COMPACT_BYTES__",String(compact.length));
 const pckPath = join(out,"index.pck");
 const {first,later} = splitDistrict(readFileSync(pckPath));
+// The cover stays byte-identical to the original and available before the district.
+const coverPath = "assets/portada/cazador.webp";
+const coverSource = readFileSync(join(root,coverPath));
+const coverPacked = readPack(first).entries.get(coverPath);
+if (!coverPacked || !coverPacked.data.equals(coverSource)) throw Error("Portada original ausente del PCK inicial");
 const packName = "index-" + createHash("sha256").update(first).digest("hex").slice(0,16) + ".pck";
 const districtName = "district-" + createHash("sha256").update(later).digest("hex").slice(0,16) + ".pck";
 writeFileSync(join(out,packName),first);

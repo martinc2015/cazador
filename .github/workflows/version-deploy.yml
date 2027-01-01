@@ -64,6 +64,7 @@ jobs:
             fi
           }
           run_checked import --editor --import --quit
+          run_checked menu-cover --script res://tests/menu_cover.gd
           run_checked direct-start --script res://tests/direct_start.gd
           run_checked smoke --script res://tests/smoke.gd
           run_checked controls --script res://tests/controles.gd -- --partida

@@ -1,6 +1,6 @@
 extends "res://direct_start.gd"
 
-const Cover := preload("res://assets/portada/cazador.webp")
+const COVER_PATH := "res://assets/portada/cazador.webp"
 const Options := preload("res://graphics_options.gd")
 var graphics := preload("res://graphics.gd").new()
 var options: Options
@@ -31,7 +31,7 @@ func _ready() -> void:
 	layout.add_child(subtitle)
 	var cover := TextureRect.new()
 	cover.name = "ImagenPortada"
-	cover.texture = Cover
+	cover.texture = _cover_texture()
 	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	cover.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -60,6 +60,17 @@ func _ready() -> void:
 		RenderingServer.frame_post_draw.connect(_warm_district,CONNECT_ONE_SHOT)
 	if OS.has_feature("web"):
 		JavaScriptBridge.get_interface("window").call("cazandoLoadStage","portada")
+
+# Keep the original WebP in the pack rather than transcoding the already
+# compressed source to a much larger lossless texture. Decode the same pixels
+# once on entry; the texture is owned by the menu, not a permanent preload.
+func _cover_texture() -> ImageTexture:
+	var image := Image.new()
+	var error := image.load_webp_from_buffer(FileAccess.get_file_as_bytes(COVER_PATH))
+	if error != OK:
+		push_error("No se pudo leer la portada: %s" % error_string(error))
+		return null
+	return ImageTexture.create_from_image(image)
 
 func _warm_district():
 	if not starting:

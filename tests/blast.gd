@@ -103,7 +103,8 @@ func run():
 						flying += 1
 				print("flying ",flying," sample ",blast.rigs[0].bodies[0].global_position)
 				check(flying>25,"physical launch")
-		print("moving ",blast.moving.size())
+		print("moving ",blast.moving.size()," sounds ",gun.fx.sound_count)
+		check(gun.fx.sound_count>0,"real contact audio")
 		var resting = blast.rigs[0]
 		var old: int = a.total
 		var pos: Vector3 = resting.bodies[0].global_position

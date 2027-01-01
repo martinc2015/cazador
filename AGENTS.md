@@ -71,3 +71,7 @@ Distribuí EXE y PCK juntos. La prueba web usa Playwright Chromium. Para medir c
 ## Entrega
 
 Repositorio `martinc2015/cazador`. Un commit guarda localmente. `git push origin main` actualiza el remoto y dispara `.github/workflows/version-deploy.yml`. El flujo también admite ejecución manual. `scripts/stamp_version.py` genera build_info.json con SHA, fecha, autor y versión según el historial, excluyendo del incremento los commits con `[skip ci]` o `[same version]`. Usá los mismos metadatos para ambas plataformas. Actions instala Godot, verifica, exporta Web, ejecuta `scripts/prepare_web.mjs` y publica el artefacto en Pages. Verificá build y deploy para el SHA correcto y la versión servida en https://martinc2015.github.io/cazador/ antes de confirmar publicación efectiva.
+
+## Audio de contacto
+
+`shooter/body_contact.gd` lee contactos del servidor físico y agrupa golpes por personaje. `shooter/detonation.gd` mezcla las voces espaciales. Usá el metadato `foley` del collider para precisar road, concrete, prop, wall o soil. `python tools/body_foley.py` regenera las muestras originales con NumPy. El juego carga WAV sin dependencias de Python.

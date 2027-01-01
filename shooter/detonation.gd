@@ -20,7 +20,7 @@ var quality := 2
 var budget := 2
 var origin: Vector3
 var sounds: Array[AudioStreamPlayer3D] = []
-var voice := 0
+
 
 func emitter(mat: Material,life: float,speed: float,size: float,gravity: float,spread: float,continuous := false) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
@@ -51,6 +51,11 @@ func emitter(mat: Material,life: float,speed: float,size: float,gravity: float,s
 	return p
 
 func setup(player):
+	for kind in ["road","concrete","wall","soil","prop","body","drag"]:
+		var bank := []
+		for i in 3:
+			bank.append(load("res://assets/audio/fall_%s_%d.wav"%[kind,i]))
+		takes[kind] = bank
 	var noise := NoiseTexture2D.new()
 	noise.width = 256
 	noise.height = 256
@@ -158,14 +163,41 @@ func setup(player):
 		add_child(s)
 		sounds.append(s)
 
-func play(at: Vector3,stream: AudioStream,db: float):
-	var s := sounds[voice]
-	voice = (voice+1)%sounds.size()
-	s.global_position = at
-	s.stream = stream
-	s.volume_db = db
-	s.pitch_scale = randf_range(.89,1.08)
+var foley_rng := RandomNumberGenerator.new()
+var previous := {}
+var sound_count := 0
+var frame := -1
+var used := 0
+var takes := {}
+func play_contact(e: Dictionary):
+	if frame!=Engine.get_physics_frames():
+		frame = Engine.get_physics_frames()
+		used = 0
+	if used>=4:
+		return
+	var s: AudioStreamPlayer3D
+	var active := 0
+	for channel in sounds:
+		if channel.playing:
+			active += 1
+		elif not s:
+			s = channel
+	if not s:
+		return
+	var index := (int(previous.get(e.kind,0))+foley_rng.randi_range(1,2))%3
+	previous[e.kind] = index
+	var pitch := .87 if e.part==0 else (1.12 if e.part==1 else 1.29)
+	var level := clampf(4.4*log(maxf(.01,e.energy/320.)),-17.,5.)
+	if e.kind=="drag":
+		level -= 6.
+		pitch = 1.
+	s.global_position = e.at
+	s.stream = takes[e.kind][index]
+	s.pitch_scale = pitch*foley_rng.randf_range(.93,1.06)
+	s.volume_db = -12.+level+minf(e.get("height",0.)*.45,2.)-active*.68+foley_rng.randf_range(-1.,1.)-maxf(0.,1.-age*2.)*4.
 	s.play()
+	used += 1
+	sound_count += 1
 
 func mark(at: Vector3,normal: Vector3,size: float,red := false):
 	if normal.length_squared()<.5:

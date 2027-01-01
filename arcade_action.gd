@@ -334,11 +334,11 @@ func _spray(at: Vector3,v: Vector3,serial: int):
 	if ground:
 		_mark(ground.position+ground.normal*.015,serial)
 
-func _body_hit(at: Vector3,v: Vector3,serial: int):
-	var wall := absf(v.normalized().y)<.52
-	var sample := preload("res://assets/audio/masonry.wav") if wall else preload("res://assets/audio/landing.wav")
-	launcher.fx.play(at,sample,clampf(-34.+v.length(),-29.,-18.))
-	_spray(at,v,serial+crowd.walkers.size())
+func _body_hit(e: Dictionary,serial: int):
+	if player.camera.global_position.distance_squared_to(e.at)<3600.:
+		launcher.fx.play_contact(e)
+	if e.kind!="drag" and e.energy>65.:
+		_spray(e.at,e.v,serial+crowd.walkers.size())
 
 func _target_pose(npc: Dictionary) -> Array[Vector3]:
 	if crowd.defeated.has(npc.serial):

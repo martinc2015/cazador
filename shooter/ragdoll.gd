@@ -10,11 +10,11 @@ var bind: Array[Transform3D] = []
 var npc: Dictionary
 var base: Transform3D
 var mass_factor := randf_range(.84,1.17)
-var last_speed := Vector3.ZERO
+var contact := preload("res://shooter/body_contact.gd").new()
 var quiet := 0.
 var grounded := 0.
-var cooldown := 0.
-signal collision(at: Vector3, velocity: Vector3, serial: int)
+signal collision(event: Dictionary, serial: int)
+signal settled(event: Dictionary, serial: int)
 
 # Allocate the ten shapes once, away from the camera. Disabling filters
 # keeps the empty rigs out of queries until an actor takes ownership.
@@ -25,6 +25,7 @@ func reserve(player: CharacterBody3D):
 	for i in PARTS.size():
 		var body := RigidBody3D.new()
 		body.mass = [31.,5.,3.,2.,9.,5.,3.,2.,9.,5.][i]*mass_factor
+		body.max_contacts_reported = 2
 		body.collision_layer = 0
 		body.collision_mask = 0
 		body.freeze = true
@@ -81,15 +82,15 @@ func kick(v: Vector3, prior: Vector3):
 		body.continuous_cd = true
 		body.angular_velocity = spin*randf_range(.7,1.3)
 
+	contact.launch(bodies)
+
 func sync(image: Image, dt: float) -> bool:
 	var trunk := bodies[0]
 	var pos := trunk.global_position
 	var speed := trunk.linear_velocity
-	cooldown -= dt
-	if cooldown <= 0 and last_speed.length()>4. and last_speed.distance_to(speed)>3.6:
-		collision.emit(pos,last_speed,npc.serial)
-		cooldown = .32
-	last_speed = speed
+	var report := contact.read(bodies,dt)
+	if not report.is_empty():
+		collision.emit(report,npc.serial)
 	var root := trunk.global_transform*bind[0]
 	npc.rest_pose = root
 	npc.render_pos = Vector2(pos.x,pos.z)
@@ -118,5 +119,7 @@ func sync(image: Image, dt: float) -> bool:
 			body.angular_velocity = Vector3.ZERO
 			body.sleeping = true
 			body.freeze = true
+		if not contact.support.is_empty():
+			settled.emit(contact.support,npc.serial)
 		return true
 	return false

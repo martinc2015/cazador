@@ -50,7 +50,7 @@ func _ready() -> void:
 	options = Options.new(graphics)
 	add_child(options)
 	options.visibility_changed.connect(_sync_buttons)
-	options.closed.connect(settings.grab_focus)
+	options.closed.connect(play.grab_focus)
 	settings.pressed.connect(options.open)
 	var footer := _label(_build_caption(), 15, Color("#aebbc2"))
 	footer.name = "DatosVersion"

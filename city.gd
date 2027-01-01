@@ -119,6 +119,10 @@ func _ready() -> void:
 	arcade.name = "Accion"
 	add_child(arcade)
 	arcade.setup(player,get_node("Peatones"),graphics)
+	if is_instance_valid(hud.touch):
+		hud.touch.change_requested.connect(func():
+			if player.locked and not player.options_open and not get_tree().paused:
+				arcade.select_tool(3-arcade.selected))
 	if OS.has_feature("web"):
 		if player.touch_mode or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			player.set_locked(true)

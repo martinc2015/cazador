@@ -8,6 +8,8 @@ const AIRBORNE_WEB := [0, 22, 38, 50]
 var airborne: MultiMeshInstance3D
 var center := Vector3.ZERO
 var panes := {}
+var covers := {}
+var windows := preload("res://shooter/windows.gd").new()
 var accents := {}
 var trees := {}
 var shrubs := {}
@@ -32,6 +34,8 @@ func setup(city) -> void:
 	shade.metallic = .19
 	glass.shader = preload("res://shooter/glazing.gdshader")
 	glass.set_shader_parameter("mineral",Mineral)
+	add_child(windows)
+	windows.setup()
 	var sky := ShaderMaterial.new()
 	sky.shader = preload("res://shooter/sky.gdshader")
 	sky.set_shader_parameter("mineral",Mineral)
@@ -162,6 +166,7 @@ func configure(city,level: int,advanced: bool) -> void:
 		lamp.shadow_enabled = false
 	city.get_node("Peatones").configure_shooter(blocks,level)
 	_configure_airborne(level, city.graphics.web)
+	windows.shards.quality = level
 
 func _configure_airborne(level: int, web: bool) -> void:
 	var count: int = (AIRBORNE_WEB if web else AIRBORNE_NATIVE)[level]
@@ -204,12 +209,28 @@ func pane(cell: Vector2i,p: Vector3,size: Vector3,mat: String) -> void:
 		panes[cell] = []
 	var seed := fposmod(p.x*11.41+p.y*17.77+p.z*3.117,1.)
 	var heat := .5 if mat=="window_warm" else (1. if mat=="window_cool" else .0)
-	panes[cell].append([tf,Color(seed,1. if p.y<3. else 0.,heat)])
+	panes[cell].append([tf,windows.register(tf,Color(seed,1. if p.y<3. else 0.,heat))])
 
 func box(cell: Vector2i, base: Transform3D,p: Vector3,s: Vector3,c: Color) -> void:
 	if not accents.has(cell):
 		accents[cell] = []
 	accents[cell].append([base*Transform3D(Basis.from_scale(s),p),c.srgb_to_linear()])
+
+# One static body per district cell, never one per window.
+func barrier(cell: Vector2i,base: Transform3D,p: Vector3,s: Vector3,c: Color):
+	box(cell,base,p,s,c)
+	if not covers.has(cell):
+		var body := StaticBody3D.new()
+		body.collision_layer = 32
+		body.collision_mask = 0
+		add_child(body)
+		covers[cell] = body
+	var col := CollisionShape3D.new()
+	var volume := BoxShape3D.new()
+	volume.size = s
+	col.shape = volume
+	col.transform = base.translated_local(p)
+	covers[cell].add_child(col)
 
 func tower(cell: Vector2i,p: Vector3,w: float,d: float,h: float,sx: float,sz: float,typ: int) -> void:
 	center = p
@@ -247,7 +268,7 @@ func tower(cell: Vector2i,p: Vector3,w: float,d: float,h: float,sx: float,sz: fl
 		if face == 1:
 			box(cell,tf,Vector3(0,3.61,.68),Vector3(length*.52,.65,.12),dark)
 			# Awnings and storefront depth near street level.
-			box(cell,tf,Vector3(0,2.48,.86),Vector3(length*.82,.09,1.18),paint.darkened(.08))
+			barrier(cell,tf,Vector3(0,2.48,.86),Vector3(length*.82,.09,1.18),paint.darkened(.08))
 			box(cell,tf,Vector3(0,2.12,.24),Vector3(length*.84,.04,.42),stone)
 			for side in [-1,1]:
 				box(cell,tf,Vector3(side*length*.38,1.2,.34),Vector3(.10,2.1,.16),dark)
@@ -261,14 +282,14 @@ func tower(cell: Vector2i,p: Vector3,w: float,d: float,h: float,sx: float,sz: fl
 			var span := length*.54
 			var off := 0. if typ%2==0 else (.17*length if f%4==0 else -.17*length)
 			var bal := tf.translated_local(Vector3(off,y,0))
-			box(cell,bal,Vector3(0,0,.34),Vector3(span,.185,1.35),stone)
-			box(cell,bal,Vector3(0,.56,.91),Vector3(span,.83,.067),paint)
+			barrier(cell,bal,Vector3(0,0,.34),Vector3(span,.185,1.35),stone)
+			barrier(cell,bal,Vector3(0,.56,.91),Vector3(span,.83,.067),paint)
 			box(cell,bal,Vector3(0,-.12,.18),Vector3(span*.98,.06,.34),dark)
 			for side in [-1,1]:
-				box(cell,bal,Vector3(side*(span*.5-.04),.57,.37),Vector3(.082,.85,1.17),dark)
+				barrier(cell,bal,Vector3(side*(span*.5-.04),.57,.37),Vector3(.082,.85,1.17),dark)
 			for rail in 3:
 				box(cell,bal,Vector3((rail-1)*span*.48,.64,.964),Vector3(.065,1.05,.066),metal)
-			box(cell,bal,Vector3(0,1.16,.96),Vector3(span,.061,.074),metal)
+			barrier(cell,bal,Vector3(0,1.16,.96),Vector3(span,.061,.074),metal)
 			if f <= 4:
 				box(cell,bal,Vector3(-span*.32,.94,.97),Vector3(1.42,.28,.36),Color("#a55b43"))
 				if not shrubs.has(cell):
@@ -319,12 +340,16 @@ func finish(city) -> void:
 	var quad := QuadMesh.new()
 	for list in panes.values():
 		batch(list,quad,glass,true,false)
-	var grove := preload("res://shooter/grove.gd").new().build()
+	var grove := preload("res://shooter/grove_mesh.res")
 	var leaves := ShaderMaterial.new()
 	leaves.shader = preload("res://shooter/leaves.gdshader")
 	var shrub := preload("res://shooter/grove.gd").new().build_shrub()
 	# Street furniture: simple benches and bins near building corners (visual only).
 	var street_cell := Vector2i(999,999)
+	var furniture := StaticBody3D.new()
+	furniture.collision_layer = 16 # debris only, excluded from sight and player
+	furniture.collision_mask = 0
+	add_child(furniture)
 	if not accents.has(street_cell):
 		accents[street_cell] = []
 	var bench_mat := Color("#6b6258").srgb_to_linear()
@@ -339,6 +364,13 @@ func finish(city) -> void:
 		accents[street_cell].append([b*Transform3D(Basis.from_scale(Vector3(.08,.42,.38)),Vector3(-.48,.22,0)),bench_mat])
 		accents[street_cell].append([b*Transform3D(Basis.from_scale(Vector3(.08,.42,.38)),Vector3(.48,.22,0)),bench_mat])
 		accents[street_cell].append([b*Transform3D(Basis.from_scale(Vector3(.28,.52,.28)),Vector3(.95,.26,.12)),bin_mat])
+		for offset in [Vector3(0,.44,0),Vector3(.95,.26,.12)]:
+			var col := CollisionShape3D.new()
+			var box_shape := BoxShape3D.new()
+			box_shape.size = Vector3(1.1,.08,.42) if offset.x==0 else Vector3(.28,.52,.28)
+			col.shape = box_shape
+			col.position = p+offset
+			furniture.add_child(col)
 	for list in shrubs.values():
 		batch(list,shrub,leaves,false,false)
 	shrubs.clear()
@@ -349,3 +381,4 @@ func finish(city) -> void:
 	trees.clear()
 	accents.clear()
 	panes.clear()
+	windows.finish(glass)

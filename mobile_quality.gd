@@ -2,6 +2,7 @@ extends RefCounted
 ## Tier 0 is economy. 1/2/3 are low/medium/high respectively.
 const WARMUP := 4.0
 const WINDOW := 3.0
+var target := 60.
 var ceiling := 3
 var tier := 1
 var warm := WARMUP
@@ -40,16 +41,16 @@ func update_frame(dt: float) -> bool:
 		return false
 	seconds += dt
 	frames += 1
-	slow += int(dt > 0.030)
+	slow += int(dt > 1.8/target)
 	if seconds < WINDOW:
 		return false
 	var fps := float(frames) / seconds
 	var late := float(slow) / frames
-	weak_windows = weak_windows + 1 if fps < 41.0 or late > 0.33 else 0
-	strong_windows = strong_windows + 1 if fps >= 54.0 and late < 0.07 else 0
+	weak_windows = weak_windows + 1 if fps < target*.683 or late > 0.33 else 0
+	strong_windows = strong_windows + 1 if fps >= target*.90 and late < 0.07 else 0
 	reset_window()
 	var previous := tier
-	if tier > 0 and (weak_windows >= 2 or fps < 24.0):
+	if tier > 0 and (weak_windows >= 2):
 		tier -= 1
 	elif tier < ceiling and strong_windows >= 5:
 		tier += 1

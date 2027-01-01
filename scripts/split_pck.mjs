@@ -50,11 +50,12 @@ function writePack(header, entries) {
 export function splitDistrict(pack) {
   const {header,entries} = readPack(pack), boot = new Map(), district = new Map();
   for (const [path,entry] of entries) {
-    const lazy = path.startsWith("assets/peatones/") || path.startsWith(".godot/imported/atlas.webp-") ||
-      path === "shooter/mineral.res";
+    const lazy = path.startsWith("assets/peatones/") || /^\.godot\/imported\/(atlas[_.]|relieve|wall_|paseo\.|.*\.wav-)/.test(path) ||
+      (path.startsWith("shooter/people/") && path.endsWith(".res")) || path === "shooter/segment_seams.res" ||
+      path === "shooter/mineral.res" || path === "shooter/grove_mesh.res";
     (lazy ? district : boot).set(path,entry);
   }
-  if (!boot.has("project.binary") || !district.has("assets/peatones/humano_00_cerca.res") ||
+  if (!boot.has("project.binary") || !district.has("shooter/people/humano_00_cerca.res") ||
       ![...district.keys()].some(name=>name.startsWith(".godot/imported/atlas.webp-")))
     throw Error("No se pudo separar el distrito");
   const first = writePack(header,boot), later = writePack(header,district);

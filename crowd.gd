@@ -40,7 +40,7 @@ const FADE_START := 0.38
 const FADE_END := 0.82
 const SIGHT_RANGE := 16.0 # 15 m plus a margin for body width and animated offsets.
 
-static func material() -> ShaderMaterial:
+static func material(dlc := false) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://people.gdshader")
 	mat.set_shader_parameter("atlas",load("res://assets/peatones/atlas.webp"))
@@ -48,7 +48,7 @@ static func material() -> ShaderMaterial:
 	mat.set_shader_parameter("atlas_roughness",load("res://assets/peatones/atlas_roughness.webp") if ResourceLoader.exists("res://assets/peatones/atlas_roughness.webp") else load("res://assets/peatones/atlas.webp"))
 	mat.set_shader_parameter("use_pbr_maps", ResourceLoader.exists("res://assets/peatones/atlas_normal.webp"))
 	mat.set_shader_parameter("abdomen_map",load("res://assets/peatones/abdomen.res"))
-	mat.set_shader_parameter("walk",load("res://assets/peatones/walk.res"))
+	mat.set_shader_parameter("walk",load("res://shooter/people/walk.res" if dlc else "res://assets/peatones/walk.res"))
 	mat.set_shader_parameter("fade_range", Vector2(FADE_START, FADE_END))
 	return mat
 
@@ -511,19 +511,20 @@ func setup(target: Node3D, count: int = PEDESTRIAN_COUNT) -> void:
 	route_shift = Vector3i(route_rng.randi_range(0,143),route_rng.randi_range(0,207),route_rng.randi_range(0,103))
 	visible_slots.resize(variant_count*3)
 	batch_bounds.resize(variant_count*3)
-	shared_material = material()
+	shared_material = material(dlc3_models)
 	if dlc3_models:
-		shared_material.set_shader_parameter("walk",load("res://shooter/people/walk.res"))
 		shared_material.set_shader_parameter("walk_frames",frame_count)
 	var slots := PackedInt32Array()
 	slots.resize(variant_count)
 	for i in count:
 		slots[_style_for(i)] += 1
+	var deadline := Time.get_ticks_msec()+20
 	for batch in range(variant_count*3):
 		var style := batch%variant_count
 		var level := int(batch/variant_count)
-		if OS.has_feature("web") and batch>0 and batch%8==0:
+		if OS.has_feature("web") and Time.get_ticks_msec()>=deadline:
 			await get_tree().process_frame
+			deadline = Time.get_ticks_msec()+20
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true

@@ -58,9 +58,9 @@ func prepare(eye: Vector3,dir: Vector3):
 			corridor.append(n)
 
 func trace(a: Vector3,b: Vector3) -> Dictionary:
-	var hit := ray(a,b,15)
+	var hit: Dictionary = action.windows.trace(a,b,ray(a,b,15))
 	var end: Vector3 = hit.get("position",b)
-	if hit and hit.collider.get_parent() is Rag:
+	if hit.has("collider") and hit.collider.get_parent() is Rag:
 		hit.npc = hit.collider.get_parent().npc
 		hit.part = hit.collider.get_parent().bodies.find(hit.collider)
 	var dir := a.direction_to(b)

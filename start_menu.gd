@@ -56,8 +56,14 @@ func _ready() -> void:
 	footer.name = "DatosVersion"
 	layout.add_child(footer)
 	play.grab_focus()
+	if not OS.has_feature("web") and DisplayServer.get_name()!="headless":
+		RenderingServer.frame_post_draw.connect(_warm_district,CONNECT_ONE_SHOT)
 	if OS.has_feature("web"):
 		JavaScriptBridge.get_interface("window").call("cazandoLoadStage","portada")
+
+func _warm_district():
+	if not starting:
+		_prefetch(graphics.level)
 
 func _label(caption: String, size: int, color: Color) -> Label:
 	var label := Label.new()
@@ -91,6 +97,8 @@ func _sync_buttons() -> void:
 func _play() -> void:
 	if starting or options.visible:
 		return
+	if pending.is_empty():
+		_prefetch(graphics.level)
 	starting = true
 	_sync_buttons()
 	# Capture pointer in the actual desktop browser gesture. Mobile audio

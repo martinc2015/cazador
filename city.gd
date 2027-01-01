@@ -39,8 +39,10 @@ func _process(_delta: float) -> void:
 	if mobile_quality != null and graphics.mobile_auto and mobile_quality.update_frame(dt):
 		graphics.mobile_economy = mobile_quality.tier == 0
 		graphics.apply(self, maxi(0,mobile_quality.tier - 1))
-	elif desktop_quality != null and graphics.desktop_auto and graphics.level > 0 and desktop_quality.should_reduce(dt):
-		graphics.apply(self,graphics.level-1)
+	elif desktop_quality != null and graphics.desktop_auto:
+		var shift := desktop_quality.step(dt)
+		if shift and graphics.level+shift in range(4):
+			graphics.apply(self,graphics.level+shift)
 
 func apply_quality(quality: int) -> void:
 	graphics.apply(self,quality)
@@ -53,10 +55,12 @@ func _start_quality_monitor() -> void:
 	mobile_frame_us = Time.get_ticks_usec()
 	if graphics.touch_web and graphics.mobile_auto:
 		mobile_quality = Graphics.Mobile.new()
+		mobile_quality.target = graphics.frame_target()
 		mobile_quality.ceiling = graphics.mobile_ceiling
 		mobile_quality.tier = graphics.mobile_start
 	elif not graphics.touch_web and graphics.desktop_auto:
 		desktop_quality = Graphics.Desktop.new()
+		desktop_quality.target = graphics.frame_target()
 	set_process(mobile_quality != null or desktop_quality != null)
 
 func _web_loading(stage: String) -> void:
@@ -207,7 +211,7 @@ func shape(pos: Vector3, size: Vector3, mat: String, spin := 0.0, form := "box")
 		blast_surfaces[cell].add_child(plane)
 	# Street furniture and facade details are rendered without player collisions.
 	# Only boxes crossing a possible eye-to-waist ray need a query shape.
-	if form != "sphere" and pos.y + size.y*0.5 >= 0.93 and pos.y - size.y*0.5 <= 2.0 and minf(size.x,size.z) < 3.0:
+	if form not in ["sphere","pane"] and pos.y + size.y*0.5 >= 0.93 and pos.y - size.y*0.5 <= 2.0 and minf(size.x,size.z) < 3.0:
 		if not sight_bodies.has(cell):
 			var body := StaticBody3D.new()
 			body.collision_layer = 2
@@ -516,7 +520,18 @@ func building(p: Vector3, w: float, d: float, h: float, sx: float, sz: float, ty
 	shape(p+Vector3(0,ground,0),Vector3(w+0.35,0.26,d+0.35),"trim")
 	shape(p+Vector3(0,tower+ground,0),Vector3(w+0.07,0.16,d+0.07),"rail")
 	shape(p+Vector3(0,h,0),Vector3(w*0.84,0.34,d*0.79),"trim")
-	solid(p+Vector3(0,h*0.47,0),Vector3(w,h*0.94,d))
+	# Match the stepped facade so its former full-height proxy does not
+	# intercept projectiles before the recessed upper windows.
+	solid(p+Vector3.UP*ground*.5,Vector3(w,ground,d))
+	var wall := StaticBody3D.new()
+	for band in [[ground,tower,w-.55,d-.55],[ground+tower,h-ground-tower,w*.78,d*.72]]:
+		var shape_node := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(band[2],band[1],band[3])
+		shape_node.shape = box
+		shape_node.position = p+Vector3.UP*(band[0]+band[1]*.5)
+		wall.add_child(shape_node)
+	add_child(wall)
 	for i in range(3):
 		shape(p+Vector3((i-1)*w*0.17,h+0.55,d*0.11),Vector3(1.7,1.1,2.25),"rail")
 	if typ == 3:

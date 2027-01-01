@@ -224,7 +224,8 @@ func _fly(length: float):
 	side = camera.global_basis.x.dot(eye.direction_to(at))
 	glare = pressure*.26
 	fx.erupt(at,normal,d)
-	if hit and not hit.has("npc"):
+	blast.action.windows.wave(at,normal,hit)
+	if hit and not hit.has("npc") and not hit.has("pane"):
 		fx.mark(at,normal,randf_range(4.,6.))
 	if normal.y<.8:
 		var ground: Dictionary = blast.ray(at+normal*.18,at+normal*.18+Vector3.DOWN*4.)

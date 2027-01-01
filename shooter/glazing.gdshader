@@ -1,12 +1,19 @@
 shader_type spatial;
 uniform sampler2D mineral : filter_linear_mipmap, repeat_enable;
+uniform sampler2D fractures : filter_nearest, repeat_disable;
+varying flat vec4 strikes;
+varying flat vec2 damage;
 varying flat vec3 info;
 varying vec3 local_ray;
 varying vec3 ray;
 varying vec3 world;
 varying flat vec3 front;
 void vertex(){
-	info=INSTANCE_CUSTOM.rgb;
+	float code=round(INSTANCE_CUSTOM.g*5.);
+	info=vec3(INSTANCE_CUSTOM.r,step(3.,code),mod(code,3.)*.5);
+	ivec2 cell=ivec2(round(INSTANCE_CUSTOM.ba*255.));
+	strikes=texelFetch(fractures,ivec2(cell.x*2,cell.y),0);
+	damage=vec2(round(texelFetch(fractures,ivec2(cell.x*2+1,cell.y),0).r*3.),mod(float(cell.x+cell.y*256),13.));
 	world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	front=normalize(MODEL_MATRIX[2].xyz);
 	ray=world-CAMERA_POSITION_WORLD;
@@ -14,6 +21,19 @@ void vertex(){
 }
 float random(vec2 a){return fract(52.982*fract(dot(a,vec2(.06711,.00584))));}
 float line(float x,float w,float aa){return 1.-smoothstep(w-aa,w+aa,abs(x));}
+// Broken spokes, short branching cracks and a scalloped penetration edge.
+vec3 fracture(vec2 p,float width,float seed){
+	float radius=length(p);
+	float angle=atan(p.y,p.x+.000001);
+	float cut=(1.+.17*sin(7.*angle+damage.y)+.12*sin(11.*angle))*(damage.x<1.5?.034:.137);
+	float torn=radius-cut;
+	float spoke=angle*1.91+seed*13.+.12*sin(angle*5.+radius*18.)+.045*sin(radius*71.);
+	float d=abs(fract(spoke)-.5)*radius*.52;
+	float branch=abs(fract(8.*radius+.27*sin(spoke*3.)+seed)-.5)*.125;
+	float extent=.18+.29*fract(sin(floor(spoke)*57.+seed)*255.);
+	float cracks=line(min(d,branch+max(0.,d-.015)),.0015,width)* (1.-smoothstep(extent*.65,extent,radius));
+	return vec3(step(torn,0.),cracks,line(torn,.004,width));
+}
 void fragment(){
 	float seed=info.x;
 	bool shop=info.y>.5;
@@ -56,10 +76,36 @@ void fragment(){
 	mirror=mix(mirror,vec3(.43,.65,.81),silhouette);
 	float fresnel=pow(1.-abs(facing.z),3.);
 	float dust=texture(mineral,uv*vec2(.53,.31)+seed).a;
-	vec3 light=mix(inside,mirror,.36+.52*fresnel)*(.87+.24*dust);
+	vec3 light=mix(inside,mirror,.31+.49*fresnel+.07*seed)*(.87+.24*dust);
+	float gap=0.;
+	float split=0.;
+	float glint=0.;
+	if(damage.x>0.){
+		float width=max(aa.x,aa.y);
+		if(damage.x>2.5){
+			// Thin remnants held in the frame seal, beyond the ballistic opening.
+			vec2 band=abs(uv-.5);
+			float side=max(band.x,band.y+.005);
+			float s=(band.x>band.y?uv.y:uv.x)*25.+seed*13.;
+			float point=1.-abs(2.*fract(s)-1.);
+			float depth=.065*pow(random(vec2(floor(s),seed+step(.5,uv.x))),3.);
+			float chip=.464-depth*point;
+			glint=line(side-chip,.002,width)*smoothstep(.004,.022,depth);
+			gap=1.-smoothstep(chip-width,chip+width,side);
+		}else{
+			vec3 marks=fracture(uv-strikes.xy,width,seed);
+			if(damage.x>1.5) marks=max(marks,fracture(uv-strikes.zw,width,seed+.49));
+			gap=marks.x;
+			split=marks.y;
+			glint=marks.z;
+		}
+		light=mix(light,inside*.83+vec3(.008,.012,.016)*wall,gap);
+		light+=vec3(.5,.84,.78)*(.36*split*(1.-gap)+.47*glint);
+	}
+	light+=vec3(.024,.078,.062)*rim*(1.-gap);
 	ALBEDO=mix(vec3(.029,.049,.061),vec3(.048,.052,.057),frame);
 	METALLIC=.52*frame;
-	ROUGHNESS=mix(.135+.105*dust,.47,frame);
-	SPECULAR=.26;
+	ROUGHNESS=mix(mix(.135+.105*dust,.88,gap),.47,frame);
+	SPECULAR=mix(.26,.03,gap*(1.-frame));
 	EMISSION=(OUTPUT_IS_SRGB?sqrt(max(light,vec3(0.))):light)*(1.-frame);
 }

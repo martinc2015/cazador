@@ -61,6 +61,13 @@ func run() -> void:
 	press(KEY_F2)
 	var opts = city.get_node("Pausa").options
 	opts.select_auto()
+	ok = ok and graphics.save_scale(.85)==OK
+	var restored = load("res://graphics.gd").new()
+	restored.config_path = graphics.config_path
+	restored.read_level()
+	ok = ok and is_equal_approx(restored.render_scale,.85)
+	graphics.save_scale(0.)
+	graphics.apply(city,graphics.level)
 	ok = ok and graphics.desktop_auto and graphics.read_level() == graphics.desktop_start and city.desktop_quality != null
 	opts.select_level(1)
 	ok = ok and not graphics.desktop_auto and graphics.read_level() == 1 and city.desktop_quality == null
@@ -134,5 +141,12 @@ func check_desktop() -> bool:
 	for i in 310:
 		reductions += int(coach.should_reduce(1.0/30.0))
 	ok = ok and reductions == 1
+	var up := Desktop.new()
+	up.target = 30.
+	var promotions := 0
+	for i in 640:
+		promotions += up.step(1./30.)
+	ok = ok and promotions==1
+	ok = ok and up.step(1.)==0 and up.weak_windows==0
 	print("PC GPU CLASSIFICATION AND RUNTIME REDUCTION: ", "OK" if ok else "FAIL")
 	return ok

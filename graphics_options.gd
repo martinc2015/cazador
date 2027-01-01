@@ -38,13 +38,22 @@ func _init(settings: Graphics) -> void:
 		row.add_child(button)
 		choices.append(button)
 	automatic = Button.new()
-	automatic.text = "Auto"
+	automatic.text = "Automático"
 	automatic.custom_minimum_size = Vector2(116,52)
 	automatic.toggle_mode = true
 	automatic.button_group = group
 	automatic.pressed.connect(select_auto)
 	row.add_child(automatic)
 	status = option_label(box, "", 16, Color("#d3e5e9"))
+	var scales := OptionButton.new()
+	for label in ["Escala 3D del perfil","Escala 3D al 70 %","Escala 3D al 85 %","Escala 3D al 100 %"]:
+		scales.add_item(label)
+	scales.select([0.,.7,.85,1.].find(graphics.render_scale))
+	scales.item_selected.connect(func(index: int):
+		var error := graphics.save_scale([0.,.7,.85,1.][index])
+		quality_changed.emit(graphics.level)
+		status.text = "Escala guardada" if error==OK else "Escala aplicada solo en esta sesión")
+	box.add_child(scales)
 	var resume := Button.new()
 	resume.text = "Volver   ·   Esc"
 	resume.custom_minimum_size.y = 46

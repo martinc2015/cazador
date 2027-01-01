@@ -28,6 +28,7 @@ var graphics: Graphics
 var detail := 0
 var player: CharacterBody3D
 var crowd: Node3D
+var windows
 var sight: RefCounted
 var overlay: Control
 var clock := 0.0
@@ -67,6 +68,7 @@ func _reserve_fx() -> void:
 func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	player = p
 	crowd = people
+	windows = crowd.get_parent().district.windows
 	graphics = settings
 	sight = preload("res://pedestrian_sight.gd").new(crowd)
 	layer = 1
@@ -398,12 +400,15 @@ func shoot() -> void:
 		var on_ground: bool = first or bool(result.already_down)
 		var stain: Vector3 = feet + npc.fall_axis * 0.75 if on_ground and npc.has("fall_axis") else Vector3(point.x,feet.y,point.z)
 		_mark(stain,npc.serial)
-	elif detail>0:
+	else:
 		var start: Vector3 = player.camera.global_position
 		var ray := PhysicsRayQueryParameters3D.create(start,start-player.camera.global_basis.z*RANGE,3)
 		ray.exclude = [player.get_rid()]
 		var contact := player.get_world_3d().direct_space_state.intersect_ray(ray)
-		if not contact.is_empty():
+		contact = windows.trace(start,ray.to,contact)
+		if contact.has("pane"):
+			windows.strike(contact)
+		elif detail>0 and not contact.is_empty():
 			_impact(contact.position,contact.normal)
 	overlay.queue_redraw()
 

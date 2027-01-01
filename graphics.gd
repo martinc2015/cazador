@@ -23,6 +23,49 @@ const WEB := [
 const DEFAULT_PATH := "user://graphics.cfg"
 const DEFAULT_LEVEL := 0
 static var detected_desktop := -1
+static var device := {}
+var render_scale := 0.0 # zero follows the platform preset
+var hardware_changed := false
+
+static func inspect_device() -> Dictionary:
+	var data := {"os":OS.get_name(),"renderer":RenderingServer.get_current_rendering_method()}
+	if DisplayServer.get_name()=="headless":
+		return data
+	data.gpu = RenderingServer.get_video_adapter_name()
+	data.vendor = RenderingServer.get_video_adapter_vendor()
+	data.adapter_type = RenderingServer.get_video_adapter_type()
+	data.api = RenderingServer.get_video_adapter_api_version()
+	data.display = DisplayServer.screen_get_size()
+	data.refresh = DisplayServer.screen_get_refresh_rate()
+	data.threads = OS.get_processor_count()
+	if OS.has_feature("web"):
+		data.threads = int(JavaScriptBridge.eval("Number(navigator.hardwareConcurrency)||0"))
+		data.ram_gib = float(JavaScriptBridge.eval("Number(navigator.deviceMemory)||0"))
+	else:
+		data.cpu = OS.get_processor_name()
+		data.ram_gib = float(OS.get_memory_info().get("physical",0))/1073741824.
+	# Allocated VRAM is not capacity. Godot does not expose the latter
+	# or physical core count consistently on these backends.
+	for key in ["threads","ram_gib","refresh"]:
+		if data.get(key,0)<=0:
+			data.erase(key)
+	return data
+
+func frame_target() -> float:
+	var target := 60. if web or desktop_start<2 else 120.
+	if Engine.max_fps>0:
+		target = minf(target,Engine.max_fps)
+	if DisplayServer.get_name()!="headless" and DisplayServer.window_get_vsync_mode()!=DisplayServer.VSYNC_DISABLED:
+		target = minf(target,device.get("refresh",target))
+	return maxf(1.,target)
+
+func save_scale(value: float) -> Error:
+	render_scale = value
+	var config := ConfigFile.new()
+	config.load(config_path)
+	config.set_value(section,"scale",value)
+	return config.save(config_path)
+
 static var session_level := -1
 var config_path := DEFAULT_PATH
 var level := DEFAULT_LEVEL
@@ -37,9 +80,11 @@ var mobile_start := 1
 var mobile_ceiling := 3
 
 func _init() -> void:
+	if device.is_empty():
+		device = inspect_device()
 	if touch_web:
-		var cores := int(JavaScriptBridge.eval("Number(navigator.hardwareConcurrency)||0"))
-		var ram := float(JavaScriptBridge.eval("Number(navigator.deviceMemory)||0"))
+		var cores: int = device.get("threads",0)
+		var ram: float = device.get("ram_gib",0.)
 		mobile_start = Mobile.start_tier(cores, ram)
 		mobile_ceiling = mobile_start if ram > 0.0 else 3
 	else:
@@ -50,12 +95,10 @@ func _init() -> void:
 func _detect_desktop() -> int:
 	if DisplayServer.get_name() == "headless":
 		return DEFAULT_LEVEL
-	var adapter := RenderingServer.get_video_adapter_name()
-	var cores := OS.get_processor_count()
-	var ram := 0.0 if web else float(OS.get_memory_info().get("physical",0))/1073741824.0
-	if web:
-		cores = int(JavaScriptBridge.eval("Number(navigator.hardwareConcurrency)||0"))
-		ram = float(JavaScriptBridge.eval("Number(navigator.deviceMemory)||0"))
+	var adapter: String = device.gpu
+	var cores: int = device.get("threads",0)
+	var ram: float = device.get("ram_gib",0.)
+	if web and ("WebGL" in adapter or adapter.is_empty()):
 		# Some browsers expose only a generic adapter through Godot. Try the
 		# standard WebGL extension locally once; release the temporary context.
 		var browser_gpu = JavaScriptBridge.eval("""(() => {
@@ -71,7 +114,13 @@ func _detect_desktop() -> int:
 		})()""")
 		if browser_gpu is String and not browser_gpu.is_empty():
 			adapter = browser_gpu
-	return Desktop.start_level(adapter,cores,ram)
+	device.gpu = adapter
+	var tier := Desktop.start_level(adapter,cores,ram)
+	if device.adapter_type==RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+		tier = mini(tier,1)
+	if device.display.x*device.display.y>4200000:
+		tier = maxi(0,tier-1)
+	return tier
 
 func is_auto() -> bool:
 	return mobile_auto if touch_web else desktop_auto
@@ -94,6 +143,17 @@ func effective_label() -> String:
 	return "Muy bajo" if touch_web and mobile_economy else LABELS[level]
 
 func read_level() -> int:
+	var config := ConfigFile.new()
+	config.load(config_path)
+	var scale_value = config.get_value(section,"scale",0.)
+	render_scale = float(scale_value) if scale_value in [0.0,.7,.85,1.] else 0.
+	if config_path==DEFAULT_PATH and DisplayServer.get_name()!="headless":
+		var signature := hash([device.get("gpu"),device.get("cpu"),device.get("threads"),device.renderer,device.get("display")])
+		var previous = config.get_value(section,"hardware",-1)
+		hardware_changed = previous!=-1 and previous!=signature
+		if previous!=signature:
+			config.set_value(section,"hardware",signature)
+			config.save(config_path)
 	if config_path == DEFAULT_PATH and session_level >= 0:
 		if touch_web:
 			mobile_auto = false
@@ -105,8 +165,7 @@ func read_level() -> int:
 	if section == "web_touch":
 		mobile_auto = true
 		mobile_economy = mobile_start == 0
-	var config := ConfigFile.new()
-	if config.load(config_path) == OK:
+	if config.has_section(section):
 		var value = config.get_value(section, "quality", -1)
 		if typeof(value) == TYPE_INT and value >= 0 and value < LABELS.size():
 			if section == "web_touch":
@@ -138,6 +197,8 @@ func apply(city, quality: int) -> void:
 	if touch_web:
 		viewport.scaling_3d_scale = 0.48 if mobile_economy else MOBILE_SCALE[level]
 		viewport.msaa_3d = Viewport.MSAA_2X if level >= 2 else Viewport.MSAA_DISABLED
+	if render_scale>0. or not touch_web:
+		viewport.scaling_3d_scale = render_scale if render_scale>0. else 1.
 	var advanced := not web and RenderingServer.get_current_rendering_method() == "forward_plus"
 	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if advanced and level == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 	city.environment.ssao_enabled = advanced and level >= 2

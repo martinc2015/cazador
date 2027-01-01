@@ -65,3 +65,44 @@ tests/launcher_audio.gd disparó dos veces al mismo pavimento, cuadro 15 en ambo
 - Godot 4.7.2 con Dummy a 60 Hz, tests/launcher_audio.gd. Tras el cambio los dos tiros impactaron en el mismo punto y cuadro que antes. Cero voces de contacto sin personajes y 12 eventos de audio con ocho, el primero en el cuadro 96. Comparación PCM instrumental en ventanas Hann de 10 ms y banda 900–8900 Hz. En los primeros tres segundos, desde los 80 ms, 19 ventanas superaban en 8 dB la mediana móvil de 150 ms en blast y ninguna en launcher_pressure. Pico de ambos WAV de −2,1 dBFS.
 - Exportación Web local y prueba Chromium/SwiftShader correctas con advertencia conocida de oclusión. node tests/web_launcher_audio.mjs .godot/cazweb/index.pck comprobó mapa y bytes de los 24 recursos incluidos tras splitDistrict, sin rutas retiradas. No se consultó el despliegue remoto.
 - Se entrega en main con el commit que contiene este registro. Próximo paso prioritario: validar de oído disparo, cola de explosión y caídas sobre pavimento. El análisis fue silencioso, sin escucha subjetiva. No dar por confirmada la percepción del timbre hasta entonces.
+
+## Prioridad nueva — destrucción corporal dinámica para bazooka
+
+Base 5d0a6d1. Primero cerrar lo verificable del audio de la bazooka y conservar la corrección del ruido de madera. Mantener todas las mejoras anteriores. Esta etapa se aplica solo a la bazooka.
+
+1. Implementar desmembramiento dinámico de brazos, piernas y otras partes, parcial o completo según intensidad y con variaciones por personaje. Estética de acción arcade realista original, conservando silueta, proporciones, ropa y aspecto individual.
+2. Integrar los diez cuerpos físicos existentes con separación visual en MultiMesh y animación por textura. Crear mallas independientes cuando haga falta. Evitar duplicación, estiramiento y deformaciones. Conservar pose y velocidad al separar.
+3. Velocidad, giro, masa, gravedad, colisiones, rebote y fricción por segmento. Contacto con suelo, paredes y mobiliario. Reaccionar a explosiones posteriores por posición real. Reposo estable sin flotación. Integrar sangre y conteo único de bajas.
+4. Sonidos amortiguados solo en contactos, nunca en vuelo. Conservar límites de voces y evitar el retorno de golpes de madera.
+5. Reutilizar segmentos, aplicar reposo, LOD por distancia y presupuesto dinámico de objetos para Windows y Web. Objetivo de 120 FPS en RX 6600 a 1080p Alto. No sacrificar calidad previa.
+6. No tocar controles, portada o menú ni perjudicar la ametralladora. Usar exclusivamente recursos propios o compatibles. No copiar recursos de otros juegos.
+7. Solo pruebas focalizadas. Registrar cada bloque, archivos, tareas pendientes y próximo paso. Si falta contexto, priorizar guardar trabajo. Al completar, documentar arquitectura y directivas permanentes en AGENTS.md sin mencionar otros videojuegos. Commit y push normal a main.
+
+Estado inicial: sin cambios de implementación. Próximo paso: validar audio actual y revisar topología, articulaciones y paleta de poses.
+
+### Audio y arquitectura inicial
+Godot 4.7.2, tests/launcher_audio.gd con Dummy a 60 Hz. Misma secuencia que en 5d0a6d1: cero voces en vacío, primera en cuadro 96 con ocho personajes. La corrección de las muestras está implementada y verificada instrumentalmente. Escucha humana pendiente por ejecución silenciosa. No se regeneraron las pistas.
+Los modelos tienen una superficie indexada por LOD. UV2 contiene perfil, material, dos huesos y peso. Se prepararán parches de costura offline para los 40 perfiles y tres LOD sin editar mallas originales. Se reutilizarán diez cuerpos con nueve uniones y una máscara por actor en la textura de poses. Siguiente paso: generar y validar índices y cierres independientes.
+
+### Bloque visual
+tools/build_segment_seams.gd produjo 120 parches en shooter/segment_seams.res (3,24 MB). Se conservan mallas originales. shooter/segment_meshes.gd prepara una malla indexada compartida por perfil y LOD solo si hay cortes. Se duplican bordes y se cierran caras cuando dos grupos dejan de estar conectados. people.gdshader lee máscara en texel 30, crowd.gd excluye al actor del lote original y usa límites extendidos. shooter/blast.gd amplía la paleta una columna. Falta activar roturas, manejo de reposo y reimpacto por grupo y verificar GPU y Web.
+
+### Bloque físico
+shooter/ragdoll.gd libera las uniones elegidas sin crear cuerpos, mantiene los hijos aún articulados y calcula reposo por grupo. shooter/blast.gd y arcade_launcher.gd distinguen un impacto directo contra una pieza del torso y aplican un impulso por grupo expuesto. shooter/body_contact.gd omite segmentos inmóviles y mantiene el límite de voces. No se alteraron radios, daño ni puntuación. Próximo paso: comprobar geometría y simular separación, segundo impacto y reposo.
+
+### Incidencias en verificación
+La primera captura reveló triángulos estirados y el ensayo de reposo mostró grupos pequeños rodando más de siete segundos. tests/segment_meshes.gd detectó que el generador reutilizaba por referencia dos arrays de índices. Se crean arrays distintos por malla. Se ajusta la amortiguación de las piezas libres y su umbral de reposo. Próximo paso: regenerar, exigir cero triángulos con propietarios mezclados y repetir captura antes de guardar el bloque.
+
+### Validación de índices corregidos
+Nueva generación de segment_seams.res (3.387.415 bytes). tests/segment_meshes.gd verificó las 120 mallas con cero triángulos entre propietarios distintos. Capturas privadas en Forward+ con 32 personajes sin los estiramientos de la primera ejecución. El escenario con 54 bajas llegó a cero cuerpos activos tras 420 ticks. Siguiente paso: verificar por separado reimpacto de pieza a más de 16 m del torso, probar Web y medir sin capturas.
+
+### Prueba de grupos
+tests/blast.gd cubre las nueve articulaciones, 33 máscaras entre 54 bajas, pieza a más de 16 m del torso, impacto directo sobre la pieza sin despertar el torso ni repetir KO. El primer benchmark sin capturas dio 104,59 FPS. Se añadió presupuesto de colisión entre extremidades por plataforma, prioridad hasta 9 m y salida de CCD para piezas lentas próximas al piso. Se conserva el número de segmentos y las colisiones con el mundo. Siguiente paso: verificar los ajustes en Windows y Web.
+
+### Cierre de la implementación en main
+
+- Godot 4.7.2 en Windows. tests/blast.gd registró 54 bajas, 33 patrones de separación, 52 cuerpos en el aire y cero activos a los 420 ticks. La pieza aislada recibió un nuevo impulso sin duplicar la baja. tests/dlc3.gd pasó el control de armas. tests/launcher_audio.gd registró cero sonidos corporales en la calle vacía y 12 con ocho personajes, el primero en el tick 86. La ejecución fue silenciosa. Queda pendiente la escucha subjetiva.
+- Exportación Web local con segment_seams.res incluido. tests/web_launcher_audio.mjs validó 24 recursos de audio sin referencias retiradas. tests/web_dlc3_smoke.py completó el arranque en Chromium con SwiftShader y dos advertencias conocidas del motor. El arranque no mide rendimiento de juego en navegador.
+- Windows, Vulkan Forward+, RX 6600, 1920 × 1080 Alto, 900 peatones, seis disparos y 110 bajas en unos diez segundos sin capturas. Promedio 104,54 FPS, p95 de cuadro 14,347 ms, máximo 46,978 ms, memoria estática final 135,35 MB y VRAM 756,96 MB. El objetivo de 120 FPS sigue pendiente.
+- AGENTS.md documenta el generador, la máscara, los lotes, los grupos físicos y las pruebas. Git de partida en main al día con origin/main en 5d0a6d1. El commit que incorpora este cierre se identifica con `git log -1 --oneline -- shooter/segment_seams.res`. El push normal a origin/main es el último paso de la sesión. No se comprueba Pages salvo pedido expreso.
+- Próximo paso si se retoma rendimiento: medir por separado la creación inicial de lotes en SegmentMeshes.assemble y el costo de física en los picos, con la misma escena de seis disparos. Conservar la calidad y las reglas de daño.

@@ -92,7 +92,15 @@ func run():
 		check(direct.get("npc",{}).get("serial",-1)==54,"short hit")
 		blast.detonate(direct.position,direct.normal,victim)
 		check(crowd.defeated.has(54),"direct kill")
-		print("kills ",a.total," errors ",errors)
+		var full = blast.rigs[54]
+		check(full.cuts==1022 and full.bodies.size()==10,"direct separation")
+		var masks := {}
+		for rig in blast.rigs.values():
+			masks[rig.cuts] = true
+			for i in range(1,10):
+				check(is_instance_valid(rig.joints[i-1])==((rig.cuts & (1<<i))==0),"joint mask")
+		check(masks.size()>3,"varied partial separation")
+		print("kills ",a.total," masks ",masks.size()," errors ",errors)
 		for i in 420:
 			await physics_frame
 			blast.update(1./60.)
@@ -107,6 +115,22 @@ func run():
 		print("rest pools ",a.blood.settled_count)
 		check(a.blood.settled_count>0,"resting stain")
 		check(gun.fx.sound_count>0,"real contact audio")
+		# Isolate a previously detached part outside its torso's shock radius.
+		var detached: RigidBody3D = full.bodies[3]
+		var trunk: RigidBody3D = full.bodies[0]
+		var before: int = a.total
+		var remote := Vector3(0,1.2,62 if trunk.position.z<0 else -62)
+		detached.global_position = remote
+		detached.freeze = true
+		trunk.freeze = true
+		full.sync(blast.image,0.)
+		await physics_frame
+		await physics_frame
+		var shot: Dictionary = blast.trace(remote+Vector3.BACK,remote)
+		check(shot.get("part",-1)==3 and shot.get("npc",{}).get("serial",-1)==54,"missile hits loose segment")
+		blast.detonate(remote,Vector3.UP,full.npc,3)
+		check(trunk.freeze and not detached.freeze and detached.linear_velocity.length()>1.,"independent wake")
+		check(a.total==before,"detached hit no score")
 		var resting = blast.rigs[0]
 		var old: int = a.total
 		var pos: Vector3 = resting.bodies[0].global_position

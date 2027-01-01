@@ -60,6 +60,7 @@ var rng := RandomNumberGenerator.new()
 var route_rng := RandomNumberGenerator.new()
 var route_shift := Vector3i.ZERO
 var batches: Array[MultiMesh] = []
+var segmented := preload("res://shooter/segment_meshes.gd").new()
 var walkers: Array[Dictionary] = []
 var visible_slots := PackedInt32Array()
 var batch_bounds: Array[AABB] = []
@@ -718,6 +719,10 @@ func _physics_process(delta: float) -> void:
 					space_bin_count += 1
 					space_grid[cell] = bin
 				space_grid[cell].append(npc)
+			if npc.has("segment_bounds"):
+				var box: AABB = npc.segment_bounds
+				var nearest := target.clamp(Vector2(box.position.x,box.position.z),Vector2(box.end.x,box.end.z))
+				down_distance = nearest.distance_squared_to(target)
 			if down_distance <= draw_range_squared:
 				if down_distance <= (sight_range + 2.0)*(sight_range + 2.0):
 					down_nearby.append(npc)
@@ -924,6 +929,11 @@ func _process(delta: float) -> void:
 	visible_slots.fill(0)
 	for npc in in_range:
 		var here: Vector2 = npc.render_pos
+		if npc.has("segment_bounds"):
+			var box: AABB = npc.segment_bounds
+			if planes.is_empty() or not _outside_view(box.get_center(),planes,box.size.length()*.5+2.):
+				segmented.submit(self,npc,npc.lod)
+			continue
 		# Near meshes can cast visible shadows even outside the view.
 		if shooter and not planes.is_empty() and not defeated.has(npc.serial):
 			var center := Vector3(here.x, float(npc.floor_y)+1.05, here.y)
@@ -940,6 +950,7 @@ func _process(delta: float) -> void:
 			if _outside_view(center, planes):
 				continue
 		_push_visible(npc, here, npc.lod)
+	segmented.finish()
 	for style in range(variant_count*3):
 		if visible_slots[style] > 0:
 			batches[style].custom_aabb = batch_bounds[style]

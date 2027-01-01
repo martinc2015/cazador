@@ -230,7 +230,7 @@ func _fly(length: float):
 		var ground: Dictionary = blast.ray(at+normal*.18,at+normal*.18+Vector3.DOWN*4.)
 		if ground:
 			fx.mark(ground.position,ground.normal,3.6)
-	blast.detonate(at,normal,hit.get("npc",{}))
+	blast.detonate(at,normal,hit.get("npc",{}),hit.get("part",0))
 	burst_finished.emit(at)
 
 func advance(dt: float):

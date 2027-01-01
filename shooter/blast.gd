@@ -15,6 +15,7 @@ var image: Image
 var texture: ImageTexture
 var moving := {}
 var spare: Array[Node3D] = []
+var web = OS.has_feature("web")
 
 func reserve():
 	var rig := Rag.new()
@@ -30,7 +31,7 @@ func _init(owner):
 	crowd = owner.crowd
 	sight = owner.sight
 	query.exclude = [owner.player.get_rid()]
-	image = Image.create(30,maxi(1,crowd.walkers.size()),false,Image.FORMAT_RGBAF)
+	image = Image.create(31,maxi(1,crowd.walkers.size()),false,Image.FORMAT_RGBAF)
 	texture = ImageTexture.create_from_image(image)
 	for mat in [crowd.shared_material,crowd.far_material]:
 		if mat:
@@ -61,6 +62,7 @@ func trace(a: Vector3,b: Vector3) -> Dictionary:
 	var end: Vector3 = hit.get("position",b)
 	if hit and hit.collider.get_parent() is Rag:
 		hit.npc = hit.collider.get_parent().npc
+		hit.part = hit.collider.get_parent().bodies.find(hit.collider)
 	var dir := a.direction_to(b)
 	var nearest := a.distance_to(end)
 	for n in (crowd.walkers if axis.is_zero_approx() else corridor):
@@ -97,16 +99,55 @@ func exposure(source: Vector3, pose: Transform3D) -> float:
 			amount += 1./3.
 	return amount
 
-func detonate(at: Vector3,normal: Vector3,direct: Dictionary):
+# Detached groups can be outside their owner's blast radius, including when
+# the missile strikes one directly. Resolve the closest exposed member once.
+func push_detached(rig: Rag,at: Vector3,source: Vector3,hit_group: int):
+	var targets := {}
+	for i in range(1,rig.bodies.size()):
+		var root := rig.group[i]
+		if root==0:
+			continue
+		var pos := rig.bodies[i].global_position
+		var distance := at.distance_to(pos)
+		if distance>SHOCK or distance>=targets.get(root,INF):
+			continue
+		if root!=hit_group and not ray(source,pos).is_empty():
+			continue
+		targets[root] = distance
+	for root in targets:
+		var dir := at.direction_to(rig.bodies[root].global_position)
+		dir.y = maxf(.48,dir.y+.45)
+		var v := dir.normalized()*curve(0. if root==hit_group else targets[root],SPEED)
+		rig.impulse(root,v,Vector3.ZERO)
+		if root==hit_group:
+			action._spray(at,v,rig.npc.serial)
+	if not targets.is_empty():
+		rig.contact.launch(rig.bodies)
+		moving[rig.npc.serial] = rig
+
+func detonate(at: Vector3,normal: Vector3,direct: Dictionary,part := 0):
 	var source := at+normal*.045
+	var hit_id: int = direct.get("serial",-1)
+	var quality: int = action.launcher.fx.quality
+	# Budget only inter-body contacts on distant limbs. World collisions,
+	# trajectory, profile, damage and number of physical pieces are unchanged.
+	var budget: int = [8,12,18,24][quality] if web else [16,28,48,72][quality]
+	var near_range: float = [9.,18.,32.,58.][quality]
+	var eye: Vector3 = action.player.global_position
 	for n in crowd.walkers:
-		if n.render_pos.distance_squared_to(Vector2(at.x,at.z))>pow(PANIC+3.,2.) and direct.get("serial",-1)!=n.serial:
+		if n.has("segment_bounds") and n.segment_bounds.grow(SHOCK).has_point(at):
+			var existing: Rag = rigs[n.serial]
+			var hit_group := existing.group[part] if hit_id==n.serial else -1
+			push_detached(existing,at,source,hit_group)
+			if hit_group>0:
+				hit_id = -1
+		if n.render_pos.distance_squared_to(Vector2(at.x,at.z))>pow(PANIC+3.,2.) and hit_id!=n.serial:
 			continue
 		var dead: bool = crowd.defeated.has(n.serial)
 		var pose: Transform3D = crowd.fall_pose_current(n) if dead else sight._transform(n)
 		var center := pose*Vector3.UP
 		var d := at.distance_to(center)
-		var struck: bool = direct.get("serial",-1)==n.serial
+		var struck: bool = hit_id==n.serial
 		if struck:
 			d = 0.
 		if d>PANIC or (dead and d>SHOCK):
@@ -151,27 +192,35 @@ func detonate(at: Vector3,normal: Vector3,direct: Dictionary):
 			if spare.is_empty():
 				reserve()
 			rig = spare.pop_back()
-			var near_camera: bool = center.distance_to(action.player.global_position)<[9.,18.,32.,58.][action.launcher.fx.quality]
-			rig.build(n,boxes,pose,near_camera)
+			var close := center.distance_to(eye)<near_range
+			rig.build(n,boxes,pose,close)
 			rig.collision.connect(action._body_hit)
 			rig.settled.connect(action.blood.rest)
 			rigs[n.serial] = rig
 		else:
 			rig = rigs[n.serial]
+		var range_to_eye := center.distance_to(eye)
+		var detailed := range_to_eye<near_range and (range_to_eye<9. or moving.size()<budget)
+		rig.set_detail(detailed)
 		var launch := Vector3(dir.x,0,dir.z)
 		if launch.length_squared()<.001:
 			launch = Vector3.RIGHT.rotated(Vector3.UP,randf()*TAU)
 		launch = launch.normalized().rotated(Vector3.UP,randf_range(-.26,.26))
 		launch.y = randf_range(.48,1.04)+dir.y*.29
 		var v := launch.normalized()*curve(d,SPEED)*power
-		rig.kick(v,Vector3(prior.x,0,prior.y) if not dead else Vector3.ZERO)
+		var added: int = rig.kick(v,Vector3(prior.x,0,prior.y) if not dead else Vector3.ZERO,at,struck)
+		if added:
+			for i in range(1,rig.bodies.size()):
+				if added & (1<<i):
+					action.blood.project(rig.bodies[i].global_position,rig.bodies[i].linear_velocity)
+					break
 		moving[n.serial] = rig
 		action._spray(center,v,n.serial)
 	update(0.)
 	action.overlay.queue_redraw()
 
 func update(dt: float):
-	if dt>0 and moving.is_empty() and spare.size()<mini(36,crowd.walkers.size()-rigs.size()):
+	if dt>0 and moving.is_empty() and spare.size()<mini(16 if web else 36,crowd.walkers.size()-rigs.size()):
 		reserve()
 	if moving.is_empty():
 		return

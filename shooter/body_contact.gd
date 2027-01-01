@@ -40,6 +40,8 @@ func read(parts: Array, dt: float) -> Dictionary:
 	support.clear()
 	for i in parts.size():
 		var b: RigidBody3D = parts[i]
+		if b.freeze:
+			continue
 		var before := prior[i]
 		prior[i] = b.linear_velocity
 		# A slow distal segment cannot pass the onset threshold. Only

@@ -36,9 +36,19 @@ mat4 filtered_pose(int bone, float y){
 	return transpose(mat4(textureLod(stride,p,0.),textureLod(stride,p+dx,0.),textureLod(stride,p+2.*dx,0.),vec4(0,0,0,1)));
 }
 uniform highp sampler2D rag_pose : filter_nearest, repeat_disable;
-mat4 rag(int bone,int row){
+varying flat float closure;
+int segment_of(int bone){
 	const int part[15]=int[15](0,0,1,4,5,5,2,3,3,8,9,9,6,7,7);
-	int x=3*part[bone];
+	return part[bone];
+}
+// Odd distal segments 3,5,7,9 inherit their upper limb until cut.
+int island(int part,int cuts){
+	if(part==0 || (cuts & (1<<part))!=0) return part;
+	if(part>=3 && (part%2)==1 && (cuts & (1<<(part-1)))!=0) return part-1;
+	return 0;
+}
+mat4 rag(int part,int row){
+	int x=3*part;
 	return transpose(mat4(texelFetch(rag_pose,ivec2(x,row),0),texelFetch(rag_pose,ivec2(x+1,row),0),texelFetch(rag_pose,ivec2(x+2,row),0),vec4(0,0,0,1)));
 }
 void vertex(){
@@ -46,7 +56,8 @@ void vertex(){
 	float proximity=distance(CAMERA_POSITION_WORLD.xz,MODEL_MATRIX[3].xz)/length(MODEL_MATRIX[0].xyz);
 	coverage=walk_time<0.?1.:smoothstep(fade_range.x,fade_range.y,proximity);
 	surface_pos=VERTEX;
-	style=floor(UV2.x/256.0);
+	closure=0.;
+	style=mod(floor(UV2.x/256.0),64.);
 	fabric=floor(UV2.y/256.0);
 	adornment=round(INSTANCE_CUSTOM.a*128.0);
 	float palette_seed=fract(INSTANCE_CUSTOM.b*4.);
@@ -128,7 +139,7 @@ void vertex(){
 		VERTEX.z+=breath*step(.04,abs(VERTEX.z));
 	}
 	float blend=mod(UV2.y,256.0)/255.0;
-	int row=int(UV2.x/256.0)*walk_frames;
+	int row=int(style)*walk_frames;
 	int f=row+int(phase);
 	int g=row+(int(phase)+1)%walk_frames;
 	ivec2 bones=ivec2(int(UV2.x)/16%16,int(UV2.x)%16);
@@ -199,7 +210,30 @@ void vertex(){
 	}
 	if(down && shooter && INSTANCE_CUSTOM.r < -0.5){
 		int id=int(round(-INSTANCE_CUSTOM.r))-1;
-		mat4 correction=rag(bones.x,id)*blend+rag(bones.y,id)*(1.-blend);
+		int cuts=int(texelFetch(rag_pose,ivec2(30,id),0).r);
+		int a=segment_of(bones.x);
+		int b=segment_of(bones.y);
+		if(cuts!=0){
+			// Boundary copies store ownership above the original UV2 bits.
+			int code=int(UV2.x/16384.);
+			int owner=code==0?(blend>=.5?a:b):((code-1)%10);
+			int group=island(owner,cuts);
+			if(code>10){
+				int neighbor=((code-11)/10)%10;
+				closure=1.;
+				if(group==island(neighbor,cuts)){
+					// Collapse both unused end faces to one point.
+					VERTEX=vec3(0.);
+					a=owner;
+					b=owner;
+				}
+			}
+			bool use_a=island(a,cuts)==group;
+			bool use_b=island(b,cuts)==group;
+			if(!use_a) a=use_b?b:owner;
+			if(!use_b) b=use_a?a:owner;
+		}
+		mat4 correction=rag(a,id)*blend+rag(b,id)*(1.-blend);
 		VERTEX=(correction*vec4(VERTEX,1.)).xyz;
 		NORMAL=normalize(mat3(correction)*NORMAL);
 	}else if(down){
@@ -282,7 +316,7 @@ void fragment(){
 		if(coverage<=threshold) discard;
 	}
 	vec4 tex=texture(atlas,UV,mip_bias);
-	if(tex.a < (fabric>4.5?.24:(fabric==3.0?.32:.43))) discard;
+	if(closure<.5 && tex.a < (fabric>4.5?.24:(fabric==3.0?.32:.43))) discard;
 
 	vec3 p=surface_pos;
 	float detail=low_detail?0.:1.0-smoothstep(5.0,13.0,length(VERTEX));
@@ -556,6 +590,12 @@ void fragment(){
 	if(use_pbr_maps){
 		rough_map = texture(atlas_roughness,UV,mip_bias).r;
 		rough = clamp(rough * mix(0.85, 1.15, rough_map), 0.18, 0.98);
+	}
+	if(closure>.5){
+		tint=vec3(.095,.002,.006)*(.78+.32*grain);
+		rough=.68;
+		spec=.09;
+		rim=0.;
 	}
 	ALBEDO=tint;
 	ROUGHNESS=rough;

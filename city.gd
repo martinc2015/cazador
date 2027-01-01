@@ -190,8 +190,10 @@ func shape(pos: Vector3, size: Vector3, mat: String, spin := 0.0, form := "box")
 		if form == "sphere":
 			return
 		if mat in ["glass","glass2","window_warm","window_cool"]:
-			form = "pane"
+			# Glass already has its own MultiMesh and ray grid. It never
+			# enters the opaque batches, blast planes or sight proxies.
 			district.pane(cell,pos,size,mat)
+			return
 	var key := "%d:%d:%s:%s" % [cell.x, cell.y, mat, form]
 	if form != "pane":
 		if not batches.has(key):

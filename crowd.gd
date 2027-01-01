@@ -64,6 +64,7 @@ var segmented := preload("res://shooter/segment_meshes.gd").new()
 var walkers: Array[Dictionary] = []
 var visible_slots := PackedInt32Array()
 var batch_bounds: Array[AABB] = []
+var spacing_walkers: Array[Dictionary] = []
 var in_range: Array[Dictionary] = []
 var nearby: Array[Dictionary] = []
 # Fictional arcade targets on the floor, separate from active pedestrians.
@@ -703,6 +704,7 @@ func _physics_process(delta: float) -> void:
 	if walkers.is_empty() or not is_instance_valid(player):
 		return
 	in_range.clear()
+	spacing_walkers.clear()
 	nearby.clear()
 	down_nearby.clear()
 	space_grid.clear()
@@ -712,7 +714,11 @@ func _physics_process(delta: float) -> void:
 	dirty = true
 	var target := Vector2(player.global_position.x, player.global_position.z)
 	var working_range := lod_distances.z+SPACE_RANGE
-	var working_range_squared := working_range*working_range
+	# Only LODs 0 and 1 query the grid. Keep every possible neighbour,
+	# including LOD 2 just outside the hysteresis band. Route and draw
+	# ranges remain independent of this broad phase.
+	var grid_radius := minf(working_range,lod_distances.y+LOD_HYSTERESIS_M+SPACE_RANGE+.01)
+	var grid_radius_squared := grid_radius*grid_radius
 	var draw_range_squared := lod_distances.z*lod_distances.z
 	var skip_range_squared := (working_range+3.)*(working_range+3.)
 	for npc in walkers:
@@ -781,7 +787,7 @@ func _physics_process(delta: float) -> void:
 			npc.speed_factor = _limp_speed(npc)
 		var here: Vector2 = npc.route_pos
 		var distance_squared := here.distance_squared_to(target)
-		if distance_squared <= working_range_squared:
+		if distance_squared <= grid_radius_squared:
 			var bucket := _spatial_cell(here)
 			npc.space_cell = bucket
 			if not space_grid.has(bucket):
@@ -799,19 +805,19 @@ func _physics_process(delta: float) -> void:
 			var mid_limit := lod_distances.y + (LOD_HYSTERESIS_M if npc.lod<2 else -LOD_HYSTERESIS_M)
 			npc.lod = 0 if distance_squared<near_limit*near_limit else (1 if distance_squared<mid_limit*mid_limit else 2)
 			in_range.append(npc)
+			if npc.lod < 2:
+				spacing_walkers.append(npc)
+			else:
+				# Far walkers never participate in pair corrections.
+				npc.space_bend = Vector2.ZERO
+				npc.space_ready = true
+				npc.space_offset = npc.space_offset.move_toward(Vector2.ZERO,delta*0.8)
+				_update_render_position(npc)
 		else:
 			npc.render_pos = here
 			npc.space_offset = Vector2.ZERO
 			npc.space_ready = false
-	for npc in in_range:
-		if defeated.has(npc.serial):
-			continue
-		# Skip far LOD separation: overlap is not noticeable and this saves CPU spikes.
-		if npc.lod >= 2:
-			npc.space_bend = Vector2.ZERO
-			npc.space_ready = true
-			npc.space_offset = npc.space_offset.move_toward(Vector2.ZERO,delta*0.8)
-			continue
+	for npc in spacing_walkers:
 		# Alternate adjacent walkers to spread neighbor-query cost; movement stays per tick.
 		var period := 2
 		if shooter:
@@ -823,8 +829,8 @@ func _physics_process(delta: float) -> void:
 		npc.space_offset = npc.space_offset.move_toward(bend,delta*1.15)
 	# Two neighbors avoiding a third can step towards each other. Resolve each
 	# local pair once, at a bounded speed and inside the obstacle-free corridor.
-	for npc in in_range:
-		if defeated.has(npc.serial) or npc.lod >= 2 or npc.contacts.is_empty():
+	for npc in spacing_walkers:
+		if npc.contacts.is_empty():
 			continue
 		var here: Vector2 = npc.route_pos + npc.space_offset
 		for other in npc.contacts:
@@ -838,14 +844,15 @@ func _physics_process(delta: float) -> void:
 			npc.space_offset = (npc.space_offset + shift).limit_length(Paths.SIDESTEP)
 			other.space_offset = (other.space_offset - shift).limit_length(Paths.SIDESTEP)
 			here = npc.route_pos + npc.space_offset
-	for npc in in_range:
-		if defeated.has(npc.serial):
-			continue
-		npc.render_pos = npc.route_pos + npc.space_offset
-		if npc.has("panic") and npc.trip>0.:
-			var push := smoothstep(0.,.22,float(npc.trip_start)-npc.trip)*smoothstep(0.,.65,npc.trip)
-			npc.render_pos = npc.route_pos+Vector2(npc.space_offset+npc.blast_offset*push).limit_length(Paths.SIDESTEP)
-		npc.floor_y = surface_height(npc.render_pos)
+	for npc in spacing_walkers:
+		_update_render_position(npc)
+
+func _update_render_position(npc: Dictionary) -> void:
+	npc.render_pos = npc.route_pos + npc.space_offset
+	if npc.has("panic") and npc.trip>0.:
+		var push := smoothstep(0.,.22,float(npc.trip_start)-npc.trip)*smoothstep(0.,.65,npc.trip)
+		npc.render_pos = npc.route_pos+Vector2(npc.space_offset+npc.blast_offset*push).limit_length(Paths.SIDESTEP)
+	npc.floor_y = surface_height(npc.render_pos)
 
 static func _spatial_cell(pos: Vector2) -> Vector2i:
 	return Vector2i(floori(pos.x/SPACE_CELL),floori(pos.y/SPACE_CELL))

@@ -114,6 +114,8 @@ func configure_shooter(blocks: Array[Rect2], quality: int) -> void:
 		for i in range(variant_count,batches.size()):
 			get_child(i).material_override = far_material
 	far_material.set_shader_parameter("mip_bias",shared_material.get_shader_parameter("mip_bias"))
+	var end_detail := maxf(1.,lod_distances.x-LOD_HYSTERESIS_M)
+	shared_material.set_shader_parameter("detail_range",Vector2(end_detail*.56,end_detail))
 	shared_material.set_shader_parameter("portrait",quality >= 1)
 	full_shadows = quality == 3
 	var sun: DirectionalLight3D = get_parent().sun

@@ -50,7 +50,7 @@ function writePack(header, entries) {
 export function splitDistrict(pack) {
   const {header,entries} = readPack(pack), boot = new Map(), district = new Map();
   for (const [path,entry] of entries) {
-    const lazy = path.startsWith("assets/peatones/") || /^\.godot\/imported\/(atlas[_.]|relieve|wall_|paseo\.|.*\.wav-)/.test(path) ||
+    const lazy = path.startsWith("assets/peatones/") || path.startsWith("shooter/asphalt_") || /^\.godot\/imported\/(atlas[_.]|relieve|asphalt_|wall_|paseo\.|.*\.wav-)/.test(path) ||
       (path.startsWith("shooter/people/") && path.endsWith(".res")) || path === "shooter/segment_seams.res" ||
       path === "shooter/mineral.res" || path === "shooter/grove_mesh.res";
     (lazy ? district : boot).set(path,entry);

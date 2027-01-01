@@ -44,8 +44,8 @@ func setup(city) -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_white = 5.2
 	env.tonemap_exposure = .90
-	env.ambient_light_sky_contribution = .62
-	env.ambient_light_color = Color("#d7e2ef")
+	env.ambient_light_sky_contribution = .70
+	env.ambient_light_color = Color("#e4eaf1")
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.01
 	env.adjustment_contrast = 1.09
@@ -64,17 +64,24 @@ func setup(city) -> void:
 	env.glow_intensity = .18
 	env.glow_hdr_threshold = 1.35
 	city.sun.rotation_degrees = Vector3(-35,-162,0)
-	city.sun.light_color = Color("#ffe8ca")
+	city.sun.light_color = Color("#ffebd3")
 	city.sun.light_energy = 2.18
 	city.sun.light_angular_distance = .45
 	for row in [
-		["road","#525255",0,Vector2.ONE,.79], ["walk","#b9b1a4",1,Vector2(1.63,1.63),.78],
-		["curb","#b0a899",1,Vector2.ONE,.74], ["steel","#586b73",1,Vector2(.55,.78),.48],
-		["concrete","#cabda8",1,Vector2(.43,.71),.75], ["ochre","#b27250",2,Vector2(2.65,6.12),.79],
+		["road","#525255",0,Vector2.ONE,.79], ["walk","#9d968d",4,Vector2(2.5,2.5),.78],
+		["curb","#96938c",5,Vector2.ONE,.74], ["steel","#637782",6,Vector2(.55,.78),.48],
+		["concrete","#b7ae9e",1,Vector2(.43,.71),.75], ["ochre","#a3674c",2,Vector2(3.85,12.5),.79],
 		["stone","#8a8781",2,Vector2(.92,2.15),.76], ["ground_yellow","#efbb58",3,Vector2.ONE,.6],
 		["ground_white","#e6e4cd",3,Vector2.ONE,.6]]:
 		var mat := ShaderMaterial.new()
 		mat.shader = Paint
+		if row[2] in [0,3]:
+			mat.set_shader_parameter("asphalt",preload("res://shooter/asphalt_diff.jpg"))
+			mat.set_shader_parameter("relief",preload("res://shooter/asphalt_nor_gl.jpg"))
+			mat.set_shader_parameter("finish_map",preload("res://shooter/asphalt_rough.jpg"))
+		else:
+			mat.set_shader_parameter("relief",preload("res://shooter/wall_normal.png"))
+			mat.set_shader_parameter("finish_map",preload("res://shooter/wall_roughness.png"))
 		mat.set_shader_parameter("mineral",Mineral)
 		mat.set_shader_parameter("base",Color(row[1]))
 		mat.set_shader_parameter("kind",row[2])
@@ -126,13 +133,13 @@ func configure(city,level: int,advanced: bool) -> void:
 	# Compatibility loses more detail in deep shade after tone mapping.
 	city.sun.shadow_opacity = .86 if fill and city.graphics.web else 1.0
 	env.ssao_enabled = advanced and level >= 1
-	env.ssao_radius = .72
-	env.ssao_intensity = 2.35
-	env.ssao_light_affect = .30
+	env.ssao_radius = .57
+	env.ssao_intensity = 2.62
+	env.ssao_light_affect = .23
 	env.ssao_detail = .85
 	env.ssil_enabled = ultra
-	env.ssil_intensity = .56
-	env.ssil_sharpness = .72
+	env.ssil_intensity = .78
+	env.ssil_sharpness = .62
 	env.ssr_enabled = ultra
 	env.ssr_max_steps = 72
 	env.ssr_fade_in = .08
@@ -144,7 +151,9 @@ func configure(city,level: int,advanced: bool) -> void:
 	env.volumetric_fog_sky_affect = .18
 	env.volumetric_fog_anisotropy = .35
 	env.fog_density = .0010 if ultra else (.0017 if level >= 1 else .0019)
-	env.fog_aerial_perspective = .33 if level >= 2 else .29
+	env.fog_aerial_perspective = .48 if level >= 2 else .36
+	env.fog_sun_scatter = .12
+	env.fog_light_color = Color("#b0c2d6")
 	env.glow_enabled = advanced and level >= 1
 	env.glow_intensity = .36 if level >= 2 else (.20 if level == 1 else .12)
 	env.glow_strength = .84
@@ -155,8 +164,8 @@ func configure(city,level: int,advanced: bool) -> void:
 	env.adjustment_saturation = 1.05 if level >= 2 else 1.02
 	city.sun.shadow_bias = .018
 	city.sun.shadow_normal_bias = .85
-	city.sun.shadow_blur = 1.45 if level >= 2 else .68
-	city.sun.light_energy = 2.17 if level >= 2 else 2.06
+	city.sun.shadow_blur = 1.18 if level >= 2 else .68
+	city.sun.light_energy = 2.12 if level >= 2 else 2.06
 	city.sun.directional_shadow_split_1 = .072
 	city.sun.directional_shadow_split_2 = .196
 	city.sun.directional_shadow_split_3 = .48
@@ -269,6 +278,19 @@ func tower(cell: Vector2i,p: Vector3,w: float,d: float,h: float,sx: float,sz: fl
 			box(cell,tf,Vector3(x,1.93,.084),Vector3(.58,3.66,.19),stone)
 			for k in 4:
 				box(cell,tf,Vector3(x+(k-1.5)*.107,1.91,.19),Vector3(.043,3.21,.038),metal)
+		# Rainwater pipe, brackets and service panel stay in the accent batch.
+		if p.length()<74. and (face+typ)%2==0:
+			var pipe_x := length*.5-.125
+			var pipe_color := Color("#626360") if typ!=2 else Color("#694939")
+			box(cell,tf,Vector3(pipe_x,2.1,.212),Vector3(.092,3.9,.085),pipe_color)
+			for y in [.42,1.36,2.78,3.85]:
+				box(cell,tf,Vector3(pipe_x,y,.211),Vector3(.125,.055,.124),dark)
+			var cabinet := tf.translated_local(Vector3(-length*.5+.46,.86,.24))
+			box(cell,cabinet,Vector3.ZERO,Vector3(.43,.56,.096),dark)
+			box(cell,cabinet,Vector3(0,0,.051),Vector3(.40,.53,.016),metal)
+			for vent in 5:
+				box(cell,cabinet,Vector3(0,.18-.031*vent,.064),Vector3(.27,.013,.018),dark)
+			box(cell,cabinet,Vector3(.14,-.04,.068),Vector3(.034,.044,.018),dark)
 		if face == 1:
 			box(cell,tf,Vector3(0,3.61,.68),Vector3(length*.52,.65,.12),dark)
 			# Awnings and storefront depth near street level.

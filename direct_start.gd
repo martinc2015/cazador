@@ -26,7 +26,10 @@ func _prefetch(quality: int) -> void:
 	var ram_bytes := OS.get_memory_info().get("physical",0) as int
 	var paths: Array[String] = ["res://assets/peatones/atlas.webp",
 		"res://assets/peatones/atlas_normal.webp", "res://assets/peatones/atlas_roughness.webp",
-		"res://shooter/people/walk.res","res://shooter/mineral.res"]
+		"res://shooter/people/walk.res","res://shooter/mineral.res",
+		"res://shooter/asphalt_diff.jpg","res://shooter/asphalt_nor_gl.jpg",
+		"res://shooter/asphalt_rough.jpg","res://shooter/wall_normal.png",
+		"res://shooter/wall_roughness.png"]
 	if quality>=2 and OS.has_feature("windows"):
 		paths.append("res://assets/peatones/relieve_hd.webp")
 	for lod in ["cerca","medio","lejos"]:

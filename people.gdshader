@@ -3,6 +3,7 @@ render_mode cull_disabled;
 uniform bool fine_detail = false;
 uniform bool shooter = false;
 uniform bool filtered_skin = false;
+uniform vec2 detail_range = vec2(5.,13.);
 uniform bool portrait = false;
 uniform bool low_detail = false;
 uniform float walk_time = -1.;
@@ -350,10 +351,10 @@ void fragment(){
 	if(closure<.5 && tex.a < (fabric>4.5?.24:(fabric==3.0?.32:.43))) discard;
 
 	vec3 p=surface_pos;
-	float detail=low_detail?0.:1.0-smoothstep(5.0,13.0,length(VERTEX));
+	float detail=low_detail?0.:1.0-smoothstep(detail_range.x,detail_range.y,length(VERTEX));
 	vec3 tint=tex.rgb;
 	vec3 micro=vec3(0.);
-	float grain=fract(52.982*fract(dot(floor(FRAGCOORD.xy)+floor(UV*4096.),vec2(.06711,.00584))));
+	float grain=fract(52.982*fract(dot(floor(UV*4096.),vec2(.06711,.00584))));
 	float micro_noise=(grain-.5)*detail;
 	if(fine_detail){
 		// Cotangent frame from the animated surface; no extra tangent stream on Web.
@@ -367,12 +368,13 @@ void fragment(){
 		vec3 nmap = vec3(0.0,0.0,1.0);
 		if(use_pbr_maps){
 			nmap = texture(atlas_normal,UV,mip_bias).rgb*2.0-1.0;
-			micro = mix(micro, nmap, 0.55);
+			// Normal Z is not a brightness channel. Fade both slopes before the mesh swap.
+			micro.xy = mix(micro.xy, nmap.xy*detail, 0.55);
 		}
 		if(fabric<=2.){
-			float gain=fabric==0.?.27:(fabric==1.?.86:.72);
+			float gain=fabric==0.?.42:(fabric==1.?1.02:.72);
 			NORMAL=normalize(NORMAL+(tangent*micro.r-bitangent*micro.g)*scale*gain);
-			tint*=1.+(fabric==0.?.36:.67)*micro.b;
+			tint*=1.+(fabric==0.?.22:.38)*micro.b;
 		}
 	}
 	if(fabric>4.5){
@@ -437,6 +439,10 @@ void fragment(){
 				float bridge=(1.-smoothstep(.012,.031,abs(p.x))) * smoothstep(1.608,1.638,p.y);
 				float temple=smoothstep(.041,.076,abs(p.x))*smoothstep(1.634,1.673,p.y);
 				float facial_detail=face*detail;
+				float lip=1.-smoothstep(.4,1.,length(vec2(p.x/.027,(p.y-1.586)/.009)));
+				float brow=1.-smoothstep(.22,1.1,length((orbit-vec2(0.,1.12))*vec2(.92,2.65)));
+				tint*=1.-facial_detail*(lip*vec3(.04,.24,.19)+.18*brow);
+				spec+=facial_detail*(.075*bridge+.045*lip);
 				tint*=1.+facial_detail*(cheek*vec3(.058,.023,-.017)+bridge*vec3(.036,.030,.025)-temple*vec3(.034,.048,.047));
 				rough=clamp(rough+facial_detail*(.061*cheek-.043*bridge),.49,.84);
 			}
@@ -485,8 +491,14 @@ void fragment(){
 			tint*=.89+.22*variation+.14*sin(a*21.)*detail;
 		}
 		tint*=mix(1.14,.70,roots)*(1.+(shooter?.24:.14)*strand*detail);
-		tint+=vec3(.06,.045,.034)*sheen*detail;
-		rough=clamp(.52+.10*strand-micro_noise*.02,.38,.72);
+		float locks=0.;
+		if(!low_detail){
+			float phase=atan(p.x,p.z-.015)*37.+p.y*21.;
+			locks=sin(phase)*(1.-smoothstep(.8,3.,fwidth(phase)));
+		}
+		tint+=sqrt(max(tint,vec3(.0)))*vec3(.19,.158,.123)*sheen*detail*(1.+.42*locks);
+		tint*=1.+.13*detail*locks;
+		rough=clamp(.57+.10*strand-.06*locks*detail,.41,.74);
 		spec=.26;
 		rim=.10;
 		if(mod(style,20.)==2.0 || mod(style,20.)==12.0 || mod(style,20.)==18.0) tint*=vec3(1.85,1.24,.95);
@@ -613,6 +625,12 @@ void fragment(){
 		float fold=sin(fold_phase+.75*sin(fold_phase*.47));
 		float folds=fold*stress*(1.-smoothstep(.9,3.4,fwidth(fold_phase)));
 		tint*=1.+detail*(.10*folds+seam*(.13*stitch-.055));
+		// Cloth relief follows the rest pose without adding tangent attributes.
+		vec3 dx=dFdx(VERTEX), dy=dFdy(VERTEX);
+		vec3 u=cross(dy,NORMAL), v=cross(NORMAL,dx);
+		float det=dot(dx,u);
+		vec3 gradient=u*dFdx(folds)+v*dFdy(folds);
+		NORMAL=normalize(NORMAL-.0016*detail*gradient*sign(det)/max(abs(det),1e-9));
 		float grazing=1.-clamp(dot(NORMAL,VIEW),0.,1.);
 		tint+=tint*(.045*detail)*grazing*grazing;
 		rough=clamp(rough+.056*detail*folds,.55,.95);
@@ -620,7 +638,7 @@ void fragment(){
 	float rough_map = 1.0;
 	if(use_pbr_maps){
 		rough_map = texture(atlas_roughness,UV,mip_bias).r;
-		rough = clamp(rough * mix(0.85, 1.15, rough_map), 0.18, 0.98);
+		rough = clamp(rough * (1.+.3*(rough_map-.5)*detail), 0.18, 0.98);
 	}
 	if(closure>.5){
 		tint=vec3(.095,.002,.006)*(.78+.32*grain);

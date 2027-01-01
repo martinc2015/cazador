@@ -3,7 +3,6 @@ extends Node3D
 var smoke := ShaderMaterial.new()
 var fire: ShaderMaterial
 var soot: ShaderMaterial
-var blood: ShaderMaterial
 var quad := QuadMesh.new()
 var light := OmniLight3D.new()
 var core := MeshInstance3D.new()
@@ -68,8 +67,6 @@ func setup(player):
 	fire.set_shader_parameter("flame",true)
 	soot = smoke.duplicate()
 	soot.set_shader_parameter("stain",true)
-	blood = soot.duplicate()
-	blood.set_shader_parameter("blood",true)
 	quad.size = Vector2.ONE
 	var vapor := smoke.duplicate() as ShaderMaterial
 	vapor.set_shader_parameter("vapor",true)
@@ -199,12 +196,12 @@ func play_contact(e: Dictionary):
 	used += 1
 	sound_count += 1
 
-func mark(at: Vector3,normal: Vector3,size: float,red := false):
+func mark(at: Vector3,normal: Vector3,size: float):
 	if normal.length_squared()<.5:
 		return
 	var m := marks[cursor]
 	cursor = (cursor+1)%[18,36,68,100][quality]
-	m.material_override = blood if red else soot
+	m.material_override = soot
 	m.global_transform = Transform3D(Basis(Quaternion(Vector3.BACK,normal))*Basis(Vector3.BACK,randf()*TAU),at+normal*randf_range(.007,.017))
 	m.scale = Vector3(size,size*randf_range(.69,1.14),1)
 	m.show()

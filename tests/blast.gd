@@ -104,6 +104,8 @@ func run():
 				print("flying ",flying," sample ",blast.rigs[0].bodies[0].global_position)
 				check(flying>25,"physical launch")
 		print("moving ",blast.moving.size()," sounds ",gun.fx.sound_count)
+		print("rest pools ",a.blood.settled_count)
+		check(a.blood.settled_count>0,"resting stain")
 		check(gun.fx.sound_count>0,"real contact audio")
 		var resting = blast.rigs[0]
 		var old: int = a.total

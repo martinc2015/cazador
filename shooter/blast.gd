@@ -154,6 +154,7 @@ func detonate(at: Vector3,normal: Vector3,direct: Dictionary):
 			var near_camera: bool = center.distance_to(action.player.global_position)<[9.,18.,32.,58.][action.launcher.fx.quality]
 			rig.build(n,boxes,pose,near_camera)
 			rig.collision.connect(action._body_hit)
+			rig.settled.connect(action.blood.rest)
 			rigs[n.serial] = rig
 		else:
 			rig = rigs[n.serial]

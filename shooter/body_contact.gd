@@ -37,11 +37,17 @@ func read(parts: Array, dt: float) -> Dictionary:
 	var best := {}
 	var max_energy := 0.
 	var slide := {}
-	support = {}
+	support.clear()
 	for i in parts.size():
 		var b: RigidBody3D = parts[i]
 		var before := prior[i]
 		prior[i] = b.linear_velocity
+		# A slow distal segment cannot pass the onset threshold. Only
+		# trunk and thighs also need support and sliding reports.
+		if i!=0 and i!=4 and i!=8 and (delay>0. or before.length_squared()<2.1):
+			continue
+		if before.distance_squared_to(b.linear_velocity)<.15 and b.global_position.y>1.9 and before.length_squared()>4.:
+			continue
 		var state := PhysicsServer3D.body_get_direct_state(b.get_rid())
 		if not state:
 			continue
@@ -58,7 +64,9 @@ func read(parts: Array, dt: float) -> Dictionary:
 					continue
 				mass = mass*other.mass/(mass+other.mass)
 			elif normal.y>.6 and (i==0 or i==4 or i==8) and support.is_empty():
-				support = {"at":at,"normal":normal,"kind":surface(other,normal,at)}
+				support.at = at
+				support.normal = normal
+				support.kind = surface(other,normal,at)
 				if drag_delay<=0 and tangent.length_squared()>1.8:
 					slide = {"at":at,"normal":normal,"v":tangent,"part":i,"kind":"drag","energy":mass*tangent.length_squared()*.2}
 			if delay>0 or speed<1.45:

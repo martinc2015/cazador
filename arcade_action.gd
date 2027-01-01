@@ -36,15 +36,15 @@ var total := 0
 var shots := 0
 var effects: Array[CPUParticles3D] = []
 var mists: Array[CPUParticles3D] = []
-var red_mat := StandardMaterial3D.new()
+var blood := preload("res://shooter/blood.gd").new()
 var drop_mesh := SphereMesh.new()
 var marks: Array[MeshInstance3D] = []
-var mark_mesh := ArrayMesh.new()
+var mark_mesh := PlaneMesh.new()
 var mark_by_serial := {}
 var muzzle_light: OmniLight3D
 var impacts: Array[CPUParticles3D] = []
 var spark_mesh := BoxMesh.new()
-var mist_shader := StandardMaterial3D.new()
+
 var muzzle_light_t := 0.0
 var _fx_warmed := false
 var spare_drops: Array[CPUParticles3D] = []
@@ -104,21 +104,7 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	launch_sound.volume_db = -8.0
 	launch_sound.max_polyphony = 1
 	add_child(launch_sound)
-	red_mat.vertex_color_use_as_albedo = true
-	red_mat.albedo_color = Color("#7a0d16")
-	red_mat.roughness = 0.92
-	red_mat.metallic = 0.0
-	red_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	red_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	red_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
-	mist_shader.vertex_color_use_as_albedo = true
-	mist_shader.albedo_color = Color("#ffffff")
-	mist_shader.roughness = 1.0
-	mist_shader.metallic = 0.0
-	mist_shader.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	mist_shader.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mist_shader.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mist_shader.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mark_mesh.size = Vector2.ONE
 	drop_mesh.radius = 0.046
 	drop_mesh.height = 0.12
 	drop_mesh.radial_segments = 8
@@ -129,7 +115,6 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	spark.emission = Color("#ffc26a")
 	spark.emission_energy_multiplier = 2.6
 	spark_mesh.material = spark
-	_build_splatter()
 	muzzle_light = OmniLight3D.new()
 	muzzle_light.light_color = Color("#ffbf7a")
 	muzzle_light.light_energy = 0.0
@@ -145,6 +130,8 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	blaster.setup(player)
 	launcher.charge_duration = LAUNCHER_DELAY
 	launcher.setup(player.camera,crowd,self)
+	crowd.add_child(blood)
+	blood.setup(launcher.blast,player.camera)
 	launcher.jet.bus = launch_sound.bus
 	for voice in launcher.fx.sounds:
 		voice.bus = launch_sound.bus
@@ -168,7 +155,7 @@ func _prewarm_fx() -> void:
 	p.one_shot = true
 	p.amount = 1
 	p.mesh = drop_mesh
-	p.material_override = red_mat
+	p.material_override = blood.drops
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	crowd.add_child(p)
 	p.restart()
@@ -180,7 +167,7 @@ func _prewarm_fx() -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2(.41,.41)
 	m.mesh = q
-	m.material_override = mist_shader
+	m.material_override = blood.mist
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	crowd.add_child(m)
 	m.restart()
@@ -215,6 +202,7 @@ static func detail_for(touch: bool, level: int, economy: bool) -> int:
 func _update_quality() -> void:
 	var next := detail_for(player.touch_mode,graphics.level,graphics.mobile_economy)
 	launcher.set_detail(next if player.touch_mode else graphics.level)
+	blood.quality = launcher.fx.quality
 	if next == detail:
 		return
 	detail = next
@@ -263,6 +251,7 @@ func _physics_process(delta: float) -> void:
 	launcher_cooldown = maxf(0.,launcher_cooldown-delta)
 	var fading := launcher.glare>0.
 	launcher.advance(delta)
+	blood.tick(delta,marks)
 	if selected == 2 or fading or launcher.glare>0.:
 		overlay.queue_redraw()
 	if muzzle_light_t > 0.0:
@@ -327,18 +316,18 @@ func _spray(at: Vector3,v: Vector3,serial: int):
 	var p := effects.back() as CPUParticles3D
 	p.direction = v.normalized()+Vector3.UP*.25
 	p.initial_velocity_max = clampf(v.length()*.66,4.,10.)
-	var surface: Dictionary = launcher.blast.ray(at,at+v.normalized()*3.5+Vector3.DOWN*1.3)
-	if surface:
-		launcher.fx.mark(surface.position,surface.normal,randf_range(.54,1.36),true)
-	var ground: Dictionary = launcher.blast.ray(at,at+Vector3.DOWN*2.)
-	if ground:
-		_mark(ground.position+ground.normal*.015,serial)
+	blood.project(at,v)
 
 func _body_hit(e: Dictionary,serial: int):
-	if player.camera.global_position.distance_squared_to(e.at)<3600.:
-		launcher.fx.play_contact(e)
-	if e.kind!="drag" and e.energy>65.:
-		_spray(e.at,e.v,serial+crowd.walkers.size())
+	if player.camera.global_position.distance_squared_to(e.at)>3600.:
+		return
+	launcher.fx.play_contact(e)
+	if e.kind=="drag":
+		blood.stamp(e.at,e.normal,.28,"road")
+	elif e.energy>38.:
+		var impulse: Vector3 = e.v.slide(e.normal)*.64+e.normal*clampf(sqrt(e.energy)*.15,.6,4.)
+		_spray(e.at+e.normal*.045,impulse,serial)
+		blood.stamp(e.at,e.normal,clampf(.042*sqrt(e.energy),.32,1.42),e.kind)
 
 func _target_pose(npc: Dictionary) -> Array[Vector3]:
 	if crowd.defeated.has(npc.serial):
@@ -462,6 +451,7 @@ func _burst(point: Vector3, down := false) -> void:
 		p.one_shot = true
 		p.explosiveness = 0.98
 		p.randomness = 0.34
+		p.lifetime_randomness = .43
 		p.spread = 74.0
 		p.gravity = Vector3(0,-9.8,0)
 		p.damping_min = 1.4
@@ -472,9 +462,9 @@ func _burst(point: Vector3, down := false) -> void:
 		p.scale_amount_max = 1.25
 		p.particle_flag_align_y = true
 		p.color_ramp = Gradient.new()
-		p.color_ramp.colors = PackedColorArray([Color("#a1121d"),Color("#5a0a12")])
+		p.color_ramp.colors = PackedColorArray([Color(.98,.01,.02),Color(.12,.002,.009)])
 		p.mesh = drop_mesh
-		p.material_override = red_mat
+		p.material_override = blood.drops
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		crowd.add_child(p)
 	effects.append(p)
@@ -507,6 +497,7 @@ func _spawn_mist(point: Vector3, down := false) -> void:
 		m.one_shot = true
 		m.explosiveness = 0.92
 		m.randomness = 0.4
+		m.lifetime_randomness = .4
 		m.spread = 52.0
 		m.gravity = Vector3(0,-1.2,0)
 		m.damping_min = 0.8
@@ -517,7 +508,7 @@ func _spawn_mist(point: Vector3, down := false) -> void:
 		m.color_ramp.colors = PackedColorArray([Color("#7a1820aa"),Color("#3a060b00")])
 		m.mesh = QuadMesh.new()
 		m.mesh.size = Vector2(.41,.41)
-		m.material_override = mist_shader
+		m.material_override = blood.mist
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		crowd.add_child(m)
 	mists.append(m)
@@ -531,26 +522,6 @@ func _spawn_mist(point: Vector3, down := false) -> void:
 	m.direction = Vector3.UP + (point-player.camera.global_position).normalized() * 0.12
 	m.restart()
 	m.emitting = true
-
-func _build_splatter() -> void:
-	# A single shared surface includes the scalloped edge and satellite drops.
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_normal(Vector3.UP)
-	for i in 32:
-		var angle := i * 2.4
-		var offset := Vector3(cos(angle),0,sin(angle)) * (0.56 + 0.19*sin(i*4.7)) if i else Vector3.ZERO
-		var count := 6 if i else 36
-		var radius := (0.03 + 0.014*(i%4)) if i else 0.4
-		for j in count:
-			surface.set_color(Color("#4b090f"))
-			surface.add_vertex(offset)
-			for k: int in [j,j+1]:
-				var a := TAU*k/count
-				var r := radius if i else radius*(1.0+0.18*sin(7*a)+0.11*cos(11*a))
-				surface.set_color(Color("#7c121c"))
-				surface.add_vertex(offset + Vector3(cos(a),0,sin(a))*r)
-	mark_mesh = surface.commit()
 
 func _forget_mark(mark: MeshInstance3D) -> void:
 	var old: int = mark.get_meta("serial",-1)
@@ -574,12 +545,13 @@ func _mark(pos: Vector3, serial: int) -> void:
 		else:
 			mark = MeshInstance3D.new()
 			mark.mesh = mark_mesh
-			mark.material_override = red_mat
 			mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			crowd.add_child(mark)
 		mark.global_position = pos
 		mark.rotation.y = serial * 2.4
 		mark.scale = Vector3(0.28,1,0.2)
+	mark.show()
+	blood.paint(mark,"road")
 	marks.append(mark)
 	mark.set_meta("serial",serial)
 	mark.set_meta("volume",volume)

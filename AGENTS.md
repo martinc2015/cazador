@@ -75,3 +75,7 @@ Repositorio `martinc2015/cazador`. Un commit guarda localmente. `git push origin
 ## Audio de contacto
 
 `shooter/body_contact.gd` lee contactos del servidor físico y agrupa golpes por personaje. `shooter/detonation.gd` mezcla las voces espaciales. Usá el metadato `foley` del collider para precisar road, concrete, prop, wall o soil. `python tools/body_foley.py` regenera las muestras originales con NumPy. El juego carga WAV sin dependencias de Python.
+
+## Sangre
+
+`shooter/blood.gd` mantiene gotas con barrido por rayos, manchas orientadas, huellas de deslizamiento y charcos con crecimiento finito al recibir settled. `shooter/blood.gdshader` comparte ruido entre películas y niebla. `shooter/drops.gdshader` deforma gotas. `arcade_action.gd` conserva los emisores de partículas y la acumulación por personaje de la ametralladora. El contacto nuevo se registra por posición, no se mueve el charco previo. Ajustá LIMIT, STREAMS y LIFETIME en blood.gd según el presupuesto de la plataforma.

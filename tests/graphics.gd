@@ -75,7 +75,7 @@ func run() -> void:
 	await process_frame
 	graphics.section = "web"
 	ok = ok and graphics.read_level() == 0
-	ok = ok and check_adaptation() and check_desktop()
+	ok = ok and check_adaptation() and check_desktop() and preload("res://tests/quality_hardware.gd").verify()
 	graphics.web = true
 	graphics.touch_web = true
 	graphics.mobile_economy = true
@@ -108,8 +108,8 @@ func check_airborne(visual: MultiMeshInstance3D, count: int) -> bool:
 func check_adaptation() -> bool:
 	const Mobile := preload("res://mobile_quality.gd")
 	var ok := Mobile.start_tier(4,2.0) == 0 and Mobile.start_tier(4,4.0) == 1
-	ok = ok and Mobile.start_tier(8,4.0) == 2 and Mobile.start_tier(8,8.0) == 3
-	ok = ok and Mobile.start_tier(6,0.0) == 2
+	ok = ok and Mobile.start_tier(8,4.0) == 2 and Mobile.start_tier(8,8.0,"Adreno 750") == 3
+	ok = ok and Mobile.start_tier(6,0.0) == 1
 	var coach := Mobile.new()
 	coach.tier = 3
 	for i in 320:
@@ -118,7 +118,7 @@ func check_adaptation() -> bool:
 	for i in 550:
 		coach.update_frame(1.0/60.0)
 	ok = ok and coach.tier == 2
-	for i in 575:
+	for i in 2500:
 		coach.update_frame(1.0/60.0)
 	ok = ok and coach.tier == 3
 	coach.update_frame(2.0)

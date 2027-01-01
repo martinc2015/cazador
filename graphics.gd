@@ -22,10 +22,25 @@ const WEB := [
 
 const DEFAULT_PATH := "user://graphics.cfg"
 const DEFAULT_LEVEL := 0
-static var detected_desktop := -1
 static var device := {}
 var render_scale := 0.0 # zero follows the platform preset
 var hardware_changed := false
+
+static func _web_adapter(fallback: String) -> String:
+	var gpu := Desktop.gpu_name(fallback)
+	if Desktop.gpu_class(gpu) >= 0 or Mobile.gpu_class(gpu) >= 0:
+		return fallback
+	# Query the game's own already-initialized WebGL2 canvas. A fresh
+	# context can pick another GPU on hybrid devices. Never lose this one.
+	var name = JavaScriptBridge.eval("""(() => {
+		try {
+			const canvas = document.getElementById('canvas');
+			const gl = canvas && canvas.getContext('webgl2');
+			const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+			return ext ? (gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : '';
+		} catch (_) { return ''; }
+	})()""")
+	return name if name is String and not name.is_empty() else fallback
 
 static func inspect_device() -> Dictionary:
 	var data := {"os":OS.get_name(),"renderer":RenderingServer.get_current_rendering_method()}
@@ -39,6 +54,7 @@ static func inspect_device() -> Dictionary:
 	data.refresh = DisplayServer.screen_get_refresh_rate()
 	data.threads = OS.get_processor_count()
 	if OS.has_feature("web"):
+		data.gpu = _web_adapter(data.gpu)
 		data.threads = int(JavaScriptBridge.eval("Number(navigator.hardwareConcurrency)||0"))
 		data.ram_gib = float(JavaScriptBridge.eval("Number(navigator.deviceMemory)||0"))
 	else:
@@ -74,6 +90,7 @@ var touch_web := web and preload("res://touch_controls.gd").enabled()
 var section := "web_touch" if touch_web else ("web" if web else "windows")
 var desktop_auto := true
 var desktop_start := DEFAULT_LEVEL
+var desktop_ceiling := 1
 var mobile_auto := true
 var mobile_economy := false
 var mobile_start := 1
@@ -82,50 +99,28 @@ var mobile_ceiling := 3
 func _init() -> void:
 	if device.is_empty():
 		device = inspect_device()
-	if touch_web:
-		var cores: int = device.get("threads",0)
-		var ram: float = device.get("ram_gib",0.)
-		mobile_start = Mobile.start_tier(cores, ram)
-		mobile_ceiling = mobile_start if ram > 0.0 else 3
-	else:
-		if detected_desktop < 0:
-			detected_desktop = _detect_desktop()
-		desktop_start = detected_desktop
+	_refresh_auto_limits()
 
-func _detect_desktop() -> int:
-	if DisplayServer.get_name() == "headless":
-		return DEFAULT_LEVEL
-	var adapter: String = device.gpu
-	var cores: int = device.get("threads",0)
-	var ram: float = device.get("ram_gib",0.)
-	if web and ("WebGL" in adapter or adapter.is_empty()):
-		# Some browsers expose only a generic adapter through Godot. Try the
-		# standard WebGL extension locally once; release the temporary context.
-		var browser_gpu = JavaScriptBridge.eval("""(() => {
-			try {
-				const gl = document.createElement('canvas').getContext('webgl2');
-				if (!gl) return '';
-				const debug = gl.getExtension('WEBGL_debug_renderer_info');
-				const name = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : '';
-				const lose = gl.getExtension('WEBGL_lose_context');
-				if (lose) lose.loseContext();
-				return name || '';
-			} catch (_) { return ''; }
-		})()""")
-		if browser_gpu is String and not browser_gpu.is_empty():
-			adapter = browser_gpu
-	device.gpu = adapter
-	var tier := Desktop.start_level(adapter,cores,ram)
-	if device.adapter_type==RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
-		tier = mini(tier,1)
-	if device.display.x*device.display.y>4200000:
-		tier = maxi(0,tier-1)
-	return tier
+func _refresh_auto_limits() -> void:
+	var threads: int = device.get("threads", 0)
+	var ram: float = device.get("ram_gib", 0.)
+	var gpu: String = device.get("gpu", "")
+	# Use the active window's framebuffer, not the monitor's maximum mode.
+	var size := DisplayServer.window_get_size() if DisplayServer.get_name() != "headless" else Vector2i.ZERO
+	if touch_web:
+		var bounds := Mobile.limits(gpu, threads, ram, size)
+		mobile_start = bounds.x
+		mobile_ceiling = bounds.y
+	else:
+		var bounds := Desktop.limits(gpu, threads, ram, size, device.get("adapter_type", -1))
+		desktop_start = bounds.x
+		desktop_ceiling = bounds.y
 
 func is_auto() -> bool:
 	return mobile_auto if touch_web else desktop_auto
 
 func enable_auto() -> Error:
+	_refresh_auto_limits()
 	if touch_web:
 		mobile_auto = true
 		mobile_economy = mobile_start == 0

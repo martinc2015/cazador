@@ -40,7 +40,7 @@ func _process(_delta: float) -> void:
 		graphics.mobile_economy = mobile_quality.tier == 0
 		graphics.apply(self, maxi(0,mobile_quality.tier - 1))
 	elif desktop_quality != null and graphics.desktop_auto:
-		var shift := desktop_quality.step(dt)
+		var shift := desktop_quality.step(dt, graphics.level, graphics.desktop_ceiling)
 		if shift and graphics.level+shift in range(4):
 			graphics.apply(self,graphics.level+shift)
 
@@ -57,7 +57,7 @@ func _start_quality_monitor() -> void:
 		mobile_quality = Graphics.Mobile.new()
 		mobile_quality.target = graphics.frame_target()
 		mobile_quality.ceiling = graphics.mobile_ceiling
-		mobile_quality.tier = graphics.mobile_start
+		mobile_quality.tier = 0 if graphics.mobile_economy else graphics.level + 1
 	elif not graphics.touch_web and graphics.desktop_auto:
 		desktop_quality = Graphics.Desktop.new()
 		desktop_quality.target = graphics.frame_target()

@@ -12,13 +12,14 @@ func press(code: Key) -> void:
 
 func run() -> void:
 	var city = load("res://city.tscn").instantiate()
-	root.add_child(city)
-	await process_frame
 	var graphics = city.graphics
 	graphics.config_path = "user://profile-test-%s.cfg" % OS.get_process_id()
+	root.add_child(city)
+	await process_frame
 	var crowd = city.get_node("Peatones")
 	var ok: bool = graphics.read_level() == graphics.desktop_start and graphics.desktop_auto
-	ok = ok and city.district.airborne == null
+	ok = check_perimeter(city.get_node("PerimetroVisual")) and ok
+	ok = ok and check_airborne(city.district.airborne, [0, 34, 64, 88][graphics.desktop_start])
 	graphics.section = "web_touch"
 	ok = ok and graphics.read_level() == 0
 	graphics.level = 1
@@ -46,6 +47,7 @@ func run() -> void:
 		ok = ok and crowd.lod_distances == lod
 		ok = ok and city.sun.directional_shadow_max_distance == shadow
 		ok = ok and city.environment.ssao_enabled == (level>=1 and advanced)
+		ok = ok and check_fill(city,level)
 		var action = city.get_node("Accion")
 		action._update_quality()
 		ok = ok and action.launcher.fx.quality==level
@@ -86,12 +88,15 @@ func run() -> void:
 	ok = check_airborne(city.district.airborne, 0) and ok
 	graphics.mobile_economy = false
 	graphics.apply(city,1)
+	ok = ok and check_fill(city,1)
 	ok = ok and is_equal_approx(root.scaling_3d_scale,.77) and root.msaa_3d == Viewport.MSAA_DISABLED
 	ok = check_airborne(city.district.airborne, 22) and ok
 	graphics.apply(city,2)
+	ok = ok and check_fill(city,2)
 	ok = ok and is_equal_approx(root.scaling_3d_scale,.92) and root.msaa_3d == Viewport.MSAA_2X
 	ok = check_airborne(city.district.airborne, 38) and ok
 	graphics.apply(city,3)
+	ok = ok and check_fill(city,3)
 	ok = check_airborne(city.district.airborne, 50) and ok
 	graphics.apply(city,0)
 	ok = check_airborne(city.district.airborne, 0) and ok
@@ -150,3 +155,30 @@ func check_desktop() -> bool:
 	ok = ok and up.step(1.)==0 and up.weak_windows==0
 	print("PC GPU CLASSIFICATION AND RUNTIME REDUCTION: ", "OK" if ok else "FAIL")
 	return ok
+
+func check_fill(city, level: int) -> bool:
+	var fill := level == 1 or level == 2
+	var env: Environment = city.environment
+	return (is_equal_approx(env.tonemap_exposure, .95 if fill else .90)
+		and (env.ambient_light_energy > .60 if fill else is_equal_approx(env.ambient_light_energy, .60 if level == 0 else .50))
+		and is_equal_approx(city.sun.shadow_opacity, .86 if fill and city.graphics.web else 1.0))
+
+func check_perimeter(backdrop: Node3D) -> bool:
+	if not backdrop.find_children("*","CollisionObject3D",true,false).is_empty():
+		return false
+	var roads: MultiMesh = backdrop.get_node("CalzadasLejanas").multimesh
+	# The dummy renderer returns identity for every instance transform.
+	if DisplayServer.get_name() == "headless":
+		return roads.instance_count == 4
+	var boxes: Array[AABB] = []
+	for i in roads.instance_count:
+		var box := roads.get_instance_transform(i) * roads.mesh.get_aabb()
+		if not is_zero_approx(box.end.y):
+			return false
+		boxes.append(box)
+	for side in [Vector3.FORWARD,Vector3.RIGHT,Vector3.BACK,Vector3.LEFT]:
+		for lane in range(-2,3):
+			var p: Vector3 = side*104.01 + Vector3(-side.z,0,side.x)*lane*48 + Vector3.DOWN*.01
+			if not boxes.any(func(box): return box.has_point(p)):
+				return false
+	return true

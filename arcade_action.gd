@@ -576,7 +576,7 @@ func _draw_hud() -> void:
 	var width := 247. if not player.touch_mode else 220.
 	overlay.draw_rect(Rect2(origin,Vector2(width,62)),Color("#101820e3"))
 	overlay.draw_rect(Rect2(origin,Vector2(3,62)),Color("#ffba61"))
-	overlay.draw_string(font,origin+Vector2(17,21),"DLC3     /     DISTRITO  01",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#cad5da"))
+	overlay.draw_string(font,origin+Vector2(17,21),"DISTRITO  01",HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#cad5da"))
 	overlay.draw_string(font,origin+Vector2(16,51),"%03d"%total,HORIZONTAL_ALIGNMENT_LEFT,-1,26,Color.WHITE)
 	for i in 3:
 		var pos := origin+Vector2(88+7*i,36)

@@ -120,7 +120,11 @@ func configure(city,level: int,advanced: bool) -> void:
 	vp.use_occlusion_culling = advanced
 	# Preserve the shadow budget; recover cool detail in the shaded facades
 	# through the same sky fill instead of introducing another light.
-	env.ambient_light_energy = .50 if level > 0 else .60
+	var fill := level == 1 or level == 2
+	env.ambient_light_energy = (.73 if advanced else .82) if fill else (.60 if level == 0 else .50)
+	env.tonemap_exposure = .95 if fill else .90
+	# Compatibility loses more detail in deep shade after tone mapping.
+	city.sun.shadow_opacity = .86 if fill and city.graphics.web else 1.0
 	env.ssao_enabled = advanced and level >= 1
 	env.ssao_radius = .72
 	env.ssao_intensity = 2.35
@@ -147,7 +151,7 @@ func configure(city,level: int,advanced: bool) -> void:
 	env.glow_bloom = .03 if ultra else (.018 if level >= 2 else .0)
 	env.glow_hdr_threshold = 1.28 if ultra else 1.38
 	env.adjustment_brightness = 1.015 if level >= 2 else 1.0
-	env.adjustment_contrast = 1.08 if level >= 2 else 1.06
+	env.adjustment_contrast = (1.04 if advanced else 1.0) if fill else (1.08 if level == 3 else 1.06)
 	env.adjustment_saturation = 1.05 if level >= 2 else 1.02
 	city.sun.shadow_bias = .018
 	city.sun.shadow_normal_bias = .85

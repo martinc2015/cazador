@@ -308,61 +308,81 @@ func build_visual_horizon() -> void:
 	var backdrop := Node3D.new()
 	backdrop.name = "PerimetroVisual"
 	add_child(backdrop)
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(840.0, 840.0)
-	var apron := MeshInstance3D.new()
-	apron.name = "SueloLejano"
-	apron.mesh = plane
-	apron.position.y = -0.12
-	apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var apron_mat := StandardMaterial3D.new()
-	apron_mat.albedo_color = Color("#495767")
-	apron_mat.roughness = 1.0
-	apron.material_override = apron_mat
-	backdrop.add_child(apron)
-
+	# Only render instances here. The playable ground and walls still end at LIMIT.
+	var roads: Array[Transform3D] = []
+	var walks: Array[Transform3D] = []
+	var curbs: Array[Transform3D] = []
+	var lines: Array[Transform3D] = []
+	var edges: Array[Transform3D] = []
+	var fixtures: Array[Transform3D] = []
+	var towers: Array[Transform3D] = []
+	var colors: Array[Color] = []
 	var distant := ShaderMaterial.new()
 	distant.shader = HORIZON
-	var palette := [Color("#5c6c7f"), Color("#647b8b"), Color("#54657b"),
-		Color("#768087"), Color("#6e737c"), Color("#626477")]
-	var sides := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]
+	var palette := [Color("#b5a593"),Color("#a87c65"),Color("#758494"),
+		Color("#989996"),Color("#c4bcac"),Color("#847973")]
 	var far_rng := RandomNumberGenerator.new()
 	far_rng.seed = 162701
-	var street_transforms: Array[Transform3D] = []
-	for side in 4:
-		var outward: Vector3 = sides[side]
-		var lateral := Vector3(-outward.z, 0, outward.x)
-		var tfs: Array[Transform3D] = []
-		var colors: Array[Color] = []
-		for row in 2:
-			for column in range(-9,10):
-				# The first rows continue the three avenues and obscure the far end with staggered blocks.
-				if row == 0 and column % 3 == 0:
-					continue
-				var along := float(column)*16.0 + (7.5 if row == 1 else 0.0)
-				var depth := LIMIT + (25.0 if row == 0 else 72.0)
-				var position_2d := outward*(depth + far_rng.randf_range(-3,3)) + lateral*along
-				var height := far_rng.randf_range(13.0,36.0) + row*5.0
-				var width := far_rng.randf_range(10.5,14.8)
-				var size := Vector3(width,height,far_rng.randf_range(13.0,21.0))
-				if absf(outward.x) > 0.5:
-					size = Vector3(size.z,size.y,size.x)
-				var tint: Color = palette[far_rng.randi_range(0,palette.size()-1)]
-				tfs.append(Transform3D(Basis.from_scale(size),position_2d+Vector3.UP*(height*0.5-0.09)))
-				colors.append(tint)
-				if column % 2 != 0:
-					var top := Vector3(size.x*0.67,3.3,size.z*0.67)
-					tfs.append(Transform3D(Basis.from_scale(top),position_2d+Vector3.UP*(height+1.56)))
-					colors.append(tint.darkened(0.12))
-		_add_backdrop_batch(backdrop,"PerfilUrbano%d"%side,tfs,distant,colors)
-		for avenue in [-48.0,0.0,48.0]:
-			var size := Vector3(12.5,0.06,114.0)
-			if absf(outward.x) > 0.5:
-				size = Vector3(size.z,size.y,size.x)
-			street_transforms.append(Transform3D(Basis.from_scale(size),
-				outward*(LIMIT+56.8)+lateral*avenue+Vector3.DOWN*0.067))
-	_add_backdrop_batch(backdrop,"CalzadasLejanas",street_transforms,mats["road"],[])
+	const OUTER_EDGE := 160.0
+	const BLOCK_CENTER := 2.5*GRID
+	for side in [Vector3.FORWARD,Vector3.RIGHT,Vector3.BACK,Vector3.LEFT]:
+		var along := Vector3(-side.z,0,side.x)
+		var axis: Vector3 = side.abs()
+		# Four flush strips meet at the corners without overlapping the main road.
+		var span := OUTER_EDGE*2 if axis.z > 0 else LIMIT*2
+		roads.append(_visual_box(side*((LIMIT+OUTER_EDGE)*.5)+Vector3.DOWN*.24,
+			axis*(OUTER_EDGE-LIMIT)+along.abs()*span+Vector3.UP*.48))
+		for lane in range(-2,3):
+			var center: Vector3 = along*lane*GRID+side*BLOCK_CENTER
+			for sign_x in [-1,1]:
+				edges.append(_visual_box(center+along*sign_x*5.4+Vector3.UP*.017,
+					axis*32.0+along.abs()*.10+Vector3.UP*.014))
+			for dash in 7:
+				var offset: Vector3 = side*(dash-3)*4.65
+				lines.append(_visual_box(center+offset+Vector3.UP*.015,
+					axis*2.0+along.abs()*.12+Vector3.UP*.012))
+		# Staggered roofline closes the view across the next intersection.
+		for column in range(-10,10):
+			var height := far_rng.randf_range(17,43)
+			var base: Vector3 = side*(OUTER_EDGE+8.0)+along*(column+.5)*16.0
+			towers.append(_visual_box(base+Vector3.UP*height*.5,Vector3(16,height,16)))
+			colors.append(palette[far_rng.randi_range(0,palette.size()-1)])
+
+	for i in range(-3,3):
+		for j in range(-3,3):
+			if i in range(-2,2) and j in range(-2,2):
+				continue
+			var block := Vector3(i+.5,0,j+.5)*GRID
+			walks.append(_visual_box(block+Vector3.UP*.073,Vector3(34.9,.145,34.9)))
+			for d in [-1,1]:
+				curbs.append(_visual_box(block+Vector3(d*17.53,.081,0),Vector3(.20,.16,34.8)))
+				curbs.append(_visual_box(block+Vector3(0,.081,d*17.53),Vector3(34.8,.16,.20)))
+				for e in [-1,1]:
+					var base := block+Vector3(d*7.5,0,e*7.5)
+					var height := far_rng.randf_range(14,37)
+					var width := far_rng.randf_range(13.7,14.9)
+					var depth := far_rng.randf_range(13.7,14.9)
+					var tint: Color = palette[far_rng.randi_range(0,palette.size()-1)]
+					towers.append(_visual_box(base+Vector3.UP*height*.5,Vector3(width,height,depth)))
+					colors.append(tint)
+					towers.append(_visual_box(base+Vector3.UP*(height+1.4),Vector3(9,2.8,8)))
+					colors.append(tint.darkened(.16))
+					fixtures.append(_visual_box(base+Vector3.UP*3.35,Vector3(14.98,.29,14.98)))
+					var arm := Vector3(d,0,0) if d == e else Vector3(0,0,e)
+					var pole := block+Vector3(d*12.5,0,e*12.5)+arm*3.9
+					fixtures.append(_visual_box(pole+Vector3.UP*2.7,Vector3(.13,5.4,.13)))
+					fixtures.append(_visual_box(pole+arm*.48+Vector3.UP*5.4,Vector3(.35,.16,.35)+arm.abs()*.85))
+	_add_backdrop_batch(backdrop,"CalzadasLejanas",roads,mats["road"],[])
+	_add_backdrop_batch(backdrop,"Veredas",walks,mats["walk"],[])
+	_add_backdrop_batch(backdrop,"Cordones",curbs,mats["curb"],[])
+	_add_backdrop_batch(backdrop,"Ejes",lines,mats["ground_yellow"],[])
+	_add_backdrop_batch(backdrop,"Carriles",edges,mats["ground_white"],[])
+	_add_backdrop_batch(backdrop,"MarquesinasYFaroles",fixtures,mats["rail"],[])
+	_add_backdrop_batch(backdrop,"PerfilUrbano",towers,distant,colors)
 	_add_obelisk(backdrop)
+
+func _visual_box(center: Vector3, size: Vector3) -> Transform3D:
+	return Transform3D(Basis.from_scale(size),center)
 
 # A distant landmark, not a navigation obstacle.
 func _add_obelisk(parent: Node3D) -> void:

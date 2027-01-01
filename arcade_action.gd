@@ -314,7 +314,7 @@ func _launch_flash(at: Vector3) -> void:
 	overlay.queue_redraw()
 
 func _spray(at: Vector3,v: Vector3,serial: int):
-	_burst(at,true)
+	_burst(at,true,blood.BLAST_DENSITY)
 	var p := effects.back() as CPUParticles3D
 	p.direction = v.normalized()+Vector3.UP*.25
 	p.initial_velocity_max = clampf(v.length()*.66,4.,10.)
@@ -445,7 +445,7 @@ func _spawn_muzzle_light(point: Vector3) -> void:
 	muzzle_light_t = LIGHT_TIME
 	muzzle_light.visible = true
 
-func _burst(point: Vector3, down := false) -> void:
+func _burst(point: Vector3, down := false, density := 1) -> void:
 	# Recycle a small ring, including during sustained fire.
 	var p: CPUParticles3D
 	if effects.size() >= BURST_LIMITS[detail]:
@@ -477,7 +477,7 @@ func _burst(point: Vector3, down := false) -> void:
 	effects.append(p)
 	p.visible = true
 	p.emitting = false
-	p.amount = DROP_COUNTS[detail]
+	p.amount = DROP_COUNTS[detail]*density
 	p.global_position = point
 	p.lifetime = 0.96 if down else 0.68
 	p.initial_velocity_min = 0.7 if down else 1.45
@@ -488,9 +488,9 @@ func _burst(point: Vector3, down := false) -> void:
 	p.direction = Vector3.UP + (point-player.camera.global_position).normalized() * 0.22 if down else (point-player.camera.global_position).normalized() + Vector3.UP * 0.65
 	p.restart()
 	p.emitting = true
-	_spawn_mist(point,down)
+	_spawn_mist(point,down,density)
 
-func _spawn_mist(point: Vector3, down := false) -> void:
+func _spawn_mist(point: Vector3, down: bool, density: int) -> void:
 	if detail < 1:
 		return
 	var m: CPUParticles3D
@@ -521,7 +521,7 @@ func _spawn_mist(point: Vector3, down := false) -> void:
 	mists.append(m)
 	m.visible = true
 	m.emitting = false
-	m.amount = 4 if detail == 1 else (7 if detail == 2 else 10)
+	m.amount = density*(4 if detail == 1 else (7 if detail == 2 else 10))
 	m.global_position = point
 	m.lifetime = 0.34 if down else 0.28
 	m.initial_velocity_min = 0.25

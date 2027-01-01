@@ -1,6 +1,7 @@
 extends Node3D
 # Separate budget for surface contacts. Re-launching a corpse never reuses
 # its serial as the key to the previous resting pool.
+const BLAST_DENSITY := 2
 const LIMIT := [48,88,144,216]
 const STREAMS := [20,38,72,112]
 const LIFETIME := 145.
@@ -12,6 +13,7 @@ var drops := ShaderMaterial.new()
 var mist: ShaderMaterial
 var quad := QuadMesh.new()
 var bead := SphereMesh.new()
+var splashes: Array[ArrayMesh] = []
 var marks: Array[MeshInstance3D] = []
 var flying: Array[Dictionary] = []
 var spare: Array[MeshInstance3D] = []
@@ -19,6 +21,31 @@ var elapsed := 0.
 var next_dry := 0.
 var quality := 2
 var settled_count := 0
+
+# A smaller satellite shares the primary trajectory or contact plane.
+# Both parts use a single draw, one material and the original collision budget.
+func paired(source: PrimitiveMesh,offset: Vector3,factor: float) -> ArrayMesh:
+	var arrays := source.get_mesh_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var count := vertices.size()
+	for i in count:
+		vertices.append(vertices[i]*factor+offset)
+		uv.append(Vector2(1.-uv[i].x,uv[i].y))
+	for i in indices.size():
+		indices.append(indices[i]+count)
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = vertices
+	data[Mesh.ARRAY_TEX_UV] = uv
+	data[Mesh.ARRAY_INDEX] = indices
+	for channel in [Mesh.ARRAY_NORMAL,Mesh.ARRAY_TANGENT]:
+		if arrays[channel]!=null:
+			data[channel] = arrays[channel]+arrays[channel]
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	return mesh
 
 func setup(system, camera: Camera3D):
 	blast = system
@@ -39,9 +66,16 @@ func setup(system, camera: Camera3D):
 	bead.height = .12
 	bead.radial_segments = 7
 	bead.rings = 3
+	for side in [-1.,1.]:
+		splashes.append(paired(quad,Vector3(side*.37,.08,0.),.55))
+		splashes.append(paired(quad,Vector3(side*.43,-.13,0.),.72))
+	var twins := []
+	for side in [-1.,1.]:
+		twins.append(paired(bead,Vector3(.087*side,-.056,.037),.68))
+		twins.append(paired(bead,Vector3(.048*side,.026,-.102),.53))
 	for i in STREAMS.back():
 		var item := MeshInstance3D.new()
-		item.mesh = bead
+		item.mesh = twins[i%twins.size()]
 		item.material_override = drops
 		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(item)
@@ -87,6 +121,15 @@ func stamp(at: Vector3,n: Vector3,size: float,kind: String,pool := false):
 			if result.is_empty() or result.normal.dot(n)<.97 or absf(n.dot(result.position-p))>.009:
 				size *= .32
 				break
+	# Avoid projecting the satellite past the wall or sidewalk edge.
+	var variant := rng.randi_range(0,splashes.size()-1)
+	var width := size*rng.randf_range(.76,1.18)
+	var reach := .65 if variant%2==0 else .79
+	var probe := at+basis.x*width*reach*(-1. if variant<2 else 1.)
+	var edge: Dictionary = blast.ray(probe+n*.045,probe-n*.045)
+	if edge.is_empty() or edge.normal.dot(n)<.97 or absf(n.dot(edge.position-probe))>.009:
+		width *= .5
+		variant = (variant+2)%4
 	var item: MeshInstance3D
 	if marks.size()>=LIMIT[quality]:
 		# Keep major contact pools when a shower of tiny droplets lands.
@@ -98,16 +141,16 @@ func stamp(at: Vector3,n: Vector3,size: float,kind: String,pool := false):
 			(item.get_meta("growth") as Tween).kill()
 	else:
 		item = MeshInstance3D.new()
-		item.mesh = quad
 		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(item)
 	marks.append(item)
+	item.mesh = splashes[variant]
 	paint(item,kind)
 	item.set_meta("wall",wall)
 	item.set_meta("large",pool or size>.85)
 	item.global_transform = Transform3D(basis,at+n*rng.randf_range(.003,.006))
 	item.show()
-	var shape := Vector3(size*rng.randf_range(.76,1.18),size,1.)
+	var shape := Vector3(width,size,1.)
 	item.scale = shape
 	if pool:
 		settled_count += 1

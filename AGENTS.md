@@ -30,8 +30,44 @@ Estas instrucciones se aplican a todo el repositorio.
 - Conservá el mecanismo de versionado del proyecto y los datos de fecha y autor del commit en ambas versiones.
 - Validá las mejoras en Windows y en el navegador antes de publicar ambas versiones sincronizadas.
 - Trabajá siempre sobre `main`.
-- Guardá los avances funcionales mediante commit y push a `main`.
+- Guardá los avances funcionales con commits en `main`. Cuando se solicite publicar, hacé commit y push a `main` sin `[skip ci]`.
 - No crees ramas alternativas ni ramas de respaldo.
-- No subas cambios que no funcionen; ejecutá las pruebas correspondientes antes del push.
+- No subas cambios que no funcionen. Ejecutá las pruebas correspondientes antes del push.
 - No pierdas cambios existentes. Preservá los cambios ajenos a la tarea al integrar, guardar o limpiar Git.
 - Nunca uses `git push --force`, `--force-with-lease` ni otras formas de push forzado.
+
+## Identidad y método
+
+Cazador es un shooter 3D en primera persona ambientado en Buenos Aires. Es independiente de Cazando Pancitas. Trabajá exclusivamente en este proyecto, sin tocar otros repositorios ni hacer cambios ajenos al pedido. Buscá la máxima calidad visual realista. Evitá efectos caricaturescos.
+
+- Al iniciar cada sesión leé este archivo y luego `PENDIENTES_MEJORAS.md` si existe. Respondé en español rioplatense, directo y conciso.
+- Conservá mecánicas y avances anteriores. Mantené ametralladora y bazooka, rueda del mouse y teclas 1 y 2, daño radial con cobertura, ragdoll articulado y reactivación de cadáveres sin puntos duplicados. Conservá sangre abundante y realista y priorizá sonidos naturales ligados a la física. No cambies portada, menú ni controles salvo pedido expreso.
+- El objetivo es 120 FPS en Alto a 1920 × 1080 con AMD Radeon RX 6600. Mantené Bajo, Medio, Alto y Ultra, MultiMesh, LOD, reutilización de objetos y shaders optimizados para los 900 peatones. Nunca bajes la calidad en silencio ni extrapoles FPS sin medición.
+- Resolvé problemas autónomamente, sin confirmaciones innecesarias. Usá pruebas focalizadas para evitar regresiones. Reservá las extensas para pedidos explícitos o necesidades técnicas justificadas. No repitas auditorías ni trabajo terminado.
+- Cuidá los tokens. Tras cada bloque registrá avances, errores, verificaciones, commit y próximos pasos exactos en el documento temporal `PENDIENTES_MEJORAS.md`. Si queda poco contexto priorizá guardar cambios y actualizarlo. Mantené las reglas permanentes y los cambios de arquitectura en este archivo.
+
+## Mapa del proyecto
+
+- `project.godot` inicia `start_menu.tscn`. `start_menu.gd` hereda de `direct_start.gd`, que carga `game_session.tscn`. `menu_session.gd` gestiona música y entrada a la partida. `city.tscn` y `city.gd` construyen el distrito, colisiones y nodos de juego. `shooter/district.gd` ajusta materiales, iluminación, sombras y partículas ambientales. Revisá sus ajustes finales además de `graphics.gd`, `desktop_quality.gd` y `mobile_quality.gd`. Windows usa Forward+ y Web usa GL Compatibility.
+- `player.gd` controla cámara y movimiento. `crowd.gd` sigue las rutas de `pedestrian_paths.gd`, separa vecinos por celdas y agrupa personajes por perfil y tres LOD. `shooter/people/` contiene mallas y poses. `people.gdshader` interpola la marcha por vértice y aplica la textura de correcciones físicas. `pedestrian_sight.gd` calcula cápsulas de impacto a partir de las mismas poses. `hit_reactions.gd` define reacciones por zona.
+- `arcade_action.gd` coordina selección, disparo, puntaje, audio, sangre y HUD. `arcade_blaster.gd` anima el arma de ráfaga. `arcade_launcher.gd` controla retroceso, recarga, misil reutilizable y trayectoria por segmentos. `shooter/blast.gd` resuelve impactos, cobertura y curvas independientes de daño e impulso a 5, 10, 16 y 30 m. `shooter/ragdoll.gd` vincula diez cuerpos y nueve articulaciones a la pose congelada, duerme al estabilizar y admite nuevos impulsos.
+- `shooter/detonation.gd` administra emisores, escombros, luces y marcas. `core.gdshader`, `plume.gdshader` y `pressure.gdshader` en esa carpeta generan núcleo, humo y distorsión. Los materiales de sangre y sus emisores se inicializan desde `arcade_action.gd`. Las muestras están en `assets/audio/`.
+
+## Comandos desde la raíz
+
+Usá Godot 4.7.2 con las plantillas de la misma versión. En PowerShell reemplazá `godot` por el ejecutable instalado si no está en PATH. El inicio interactivo solicitado se hace con `.\JugarCazador.cmd` (acepta GODOT_EXE) o `godot --path .`. Godot importa y compila scripts al cargar. Para exportaciones locales usá directorios ignorados y evitá sobrescribir docs.
+
+```powershell
+godot --headless --audio-driver Dummy --path . --import
+godot --headless --audio-driver Dummy --path . --script tests/blast.gd
+New-Item -Type Directory -Force .godot/win,.godot/web
+godot --headless --path . --export-release Windows .godot/win/JugarCazador.exe
+godot --headless --path . --export-release Web .godot/web/index.html
+python tests/web_dlc3_smoke.py .godot/web
+```
+
+Distribuí EXE y PCK juntos. La prueba web usa Playwright Chromium. Para medir con GPU usá `python tests/run_isolated_render.py RUTA_ABSOLUTA_AL_EXE --audio-driver Dummy --disable-vsync --path . -s tests/blast.gd` en el escritorio privado de Windows. Las capturas agregan pausas, medí por separado.
+
+## Entrega
+
+Repositorio `martinc2015/cazador`. Un commit guarda localmente. `git push origin main` actualiza el remoto y dispara `.github/workflows/version-deploy.yml`. El flujo también admite ejecución manual. `scripts/stamp_version.py` genera build_info.json con SHA, fecha, autor y versión según el historial, excluyendo del incremento los commits con `[skip ci]` o `[same version]`. Usá los mismos metadatos para ambas plataformas. Actions instala Godot, verifica, exporta Web, ejecuta `scripts/prepare_web.mjs` y publica el artefacto en Pages. Verificá build y deploy para el SHA correcto y la versión servida en https://martinc2015.github.io/cazador/ antes de confirmar publicación efectiva.

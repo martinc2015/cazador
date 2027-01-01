@@ -30,7 +30,7 @@ Estas instrucciones se aplican a todo el repositorio.
 - Conservá el mecanismo de versionado del proyecto y los datos de fecha y autor del commit en ambas versiones.
 - Validá las mejoras en Windows y en el navegador antes de publicar ambas versiones sincronizadas.
 - Trabajá siempre sobre `main`.
-- Guardá los avances funcionales con commits en `main`. Cuando se solicite publicar, hacé commit y push a `main` sin `[skip ci]`.
+- Al terminar cada tarea con cambios verificados, hacé commit y `git push origin main` sin `[skip ci]` ni confirmación adicional, salvo que el usuario indique lo contrario. Dejá que GitHub Actions publique y verificá el despliegue.
 - No crees ramas alternativas ni ramas de respaldo.
 - No subas cambios que no funcionen. Ejecutá las pruebas correspondientes antes del push.
 - No pierdas cambios existentes. Preservá los cambios ajenos a la tarea al integrar, guardar o limpiar Git.

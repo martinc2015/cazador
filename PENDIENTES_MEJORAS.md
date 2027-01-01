@@ -45,4 +45,7 @@ Capturas privadas de pavimento mojado, destello y secado en .godot/wet.png, lit.
 1. Próximo paso exacto: perfilar por separado body_contact.read y blood.tick en el caso de seis disparos de tests/blast.gd mediante tests/run_isolated_render.py. Comparar con la medición anterior antes de cambiar presupuestos. Evaluar agrupar las huellas pequeñas en MultiMesh. Mantener abundancia, lógica y calidad.
 2. Con autorización para escuchar, comparar las tres tomas de cada perfil y la mezcla durante caídas múltiples. Las mediciones con Dummy verifican eventos, no la percepción de peso. No hay terreno de tierra etiquetado en el distrito actual. Prop y pared usan heurística por capa, altura y normal salvo metadato explícito.
 3. Revisar esquinas finas y pendientes en cámara cercana. Las gotas físicas trazan segmentos y las huellas grandes prueban cuatro extremos. La niebla y las microgotas de relleno son visuales. El secado y el destello se verificaron en capturas de pavimento, sin cubrir cada material ni toda condición de luz.
-4. Si se pide publicar, seguir AGENTS.md. No regenerar WAV, repetir la auditoría ni rehacer trabajo terminado.
+4. Al terminar cada tarea con cambios verificados, seguir la regla de push automático de AGENTS.md. No regenerar WAV, repetir la auditoría ni rehacer trabajo terminado.
+
+## Entrega posterior al cierre local e7ba0af
+El usuario pidió subir siempre los cambios al terminar. Esta entrega incluye los cuatro commits locales y la actualización de esa regla. Para consultar el resultado, buscar en GitHub Actions el flujo de publicación del SHA de entrega y contrastar la versión con Pages.

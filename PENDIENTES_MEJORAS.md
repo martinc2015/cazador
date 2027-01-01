@@ -1,16 +1,16 @@
-# Cazador ? segunda etapa audiovisual
+# Cazador · segunda etapa audiovisual
 ## Alcance
-Trabajar en main exclusivamente sobre sonido corporal y sangre. Conservar potencia, trayectoria, da?o, controles, f?sica de los diez segmentos, explosi?n, portada y men?s. Objetivo de 120 FPS en RX 6600 a 1080p Alto. Windows y Web. Solo comprobaciones puntuales, privadas y mudas.
+Trabajar en main exclusivamente sobre sonido corporal y sangre. Conservar potencia, trayectoria, daño, controles, física de los diez segmentos, explosión, portada y menús. Objetivo de 120 FPS en RX 6600 a 1080p Alto. Windows y Web. Solo comprobaciones puntuales, privadas y mudas.
 
 1. Reemplazar golpes huecos por masa amortiguada, humedad moderada, tela y arrastre. Leer contactos reales, velocidad relativa, masa, altura, parte y superficie (asfalto, cemento, tierra, pared, muebles, otros cuerpos). Agrupar impactos, variar muestras originales y limitar voces espaciales. Nada de golpes en vuelo.
-2. Mantener abundancia con gotas grandes, medianas, microgotas y bruma breve. Gravedad, resistencia, estiramiento, colisi?n y proyecci?n direccional. Carmes? y bord? sin emisi?n ni rosa. Humedad, espesor y secado bajo luz, sombra y flash. Manchas irregulares adaptadas a pendientes y paredes, escurrimientos, rastros al deslizar, charcos limitados al reposo y conservaci?n al reactivar.
-3. Reutilizar recursos y presupuestos por calidad y distancia. Verificar contactos, materiales, estabilidad, Windows y Web. Guardar avances y registrar errores, par?metros y siguiente paso tras cada bloque.
+2. Mantener abundancia con gotas grandes, medianas, microgotas y bruma breve. Gravedad, resistencia, estiramiento, colisión y proyección direccional. Carmesí y bordó sin emisión ni rosa. Humedad, espesor y secado bajo luz, sombra y flash. Manchas irregulares adaptadas a pendientes y paredes, escurrimientos, rastros al deslizar, charcos limitados al reposo y conservación al reactivar.
+3. Reutilizar recursos y presupuestos por calidad y distancia. Verificar contactos, materiales, estabilidad, Windows y Web. Guardar avances y registrar errores, parámetros y siguiente paso tras cada bloque.
 
 ## Inicio
-Git limpio en main, sincronizado con origin/main en e6b81b2. Sin cambios funcionales todav?a. Pr?ximo paso: localizar el disparador y las muestras de impacto en shooter/ragdoll.gd y arcade_action.gd. Las entradas siguientes actualizan el estado en orden cronol?gico.
+Git limpio en main, sincronizado con origin/main en e6b81b2. Sin cambios funcionales todavía. Próximo paso: localizar el disparador y las muestras de impacto en shooter/ragdoll.gd y arcade_action.gd. Las entradas siguientes actualizan el estado en orden cronológico.
 
-## Diagn?stico
-shooter/ragdoll.gd infer?a un golpe con un cambio de velocidad del torso de 3,6 m/s, incluso en vuelo. arcade_action.gd eleg?a landing.wav o masonry.wav seg?n la direcci?n, con 12 voces rotativas en shooter/detonation.gd. No hay generador activo en el juego. La sangre usaba esferas, quads sin sombreado y un abanico de tri?ngulos fijo. Pr?ximo paso: generar muestras originales y observar contactos de los diez cuerpos sin alterar el solver.
+## Diagnóstico
+shooter/ragdoll.gd infería un golpe con un cambio de velocidad del torso de 3,6 m/s, incluso en vuelo. arcade_action.gd elegía landing.wav o masonry.wav según la dirección, con 12 voces rotativas en shooter/detonation.gd. No hay generador activo en el juego. La sangre usaba esferas, quads sin sombreado y un abanico de trióngulos fijo. Próximo paso: generar muestras originales y observar contactos de los diez cuerpos sin alterar el solver.
 
 ## Bloque 1 · documentación y audio fuente
 AGENTS.md actualizado con reglas, mapa, comandos y publicación. tools/body_foley.py generó 21 WAV mono originales a 24 kHz, tres tomas de cada perfil fall_* en assets/audio. NumPy solo para regenerarlas. Importación Godot terminada. Ninguna escucha realizada. Git main base e6b81b2, cambios locales. Siguiente paso: reemplazar inferencia de velocidad por lectura de contactos, mezclar voces, luego sangre y verificaciones focalizadas.
@@ -32,3 +32,17 @@ La primera medición de seis disparos en Alto fue 113,17 FPS de media. La pintur
 
 ## Bloque 5 · revisión gráfica
 Capturas privadas de pavimento mojado, destello y secado en .godot/wet.png, lit.png y dry.png. El rojo se oscurece y las líneas ya no cortan las manchas. La zona más iluminada sigue aclarándose. AGENTS.md recoge el nuevo sistema. Siguiente paso: guardar bloque gráfico, registrar la medición y completar verificaciones antes de cerrar.
+
+## Cierre de la segunda etapa
+Último commit funcional 47045af en main, precedido por bae255e (audio) y 03ab40b (guía y fuentes). Este cierre se guarda en un commit de documentación posterior. Consultá `git log -1 --oneline` y `git status -sb` para identificarlo. Remoto al iniciar e6b81b2. Cambios locales, sin push ni publicación. Se descartaron solo metadatos ajenos regenerados por el importador durante esta sesión.
+
+- Windows, Godot 4.7.2 con audio Dummy. tests/blast.gd pasó con 52 cuerpos en vuelo, 54 charcos y cero cuerpos activos al finalizar la espera. tests/dlc3.gd pasó a velocidad normal. A velocidad artificial fija la salida rápida de DLC3 puede dejar recursos del audio pendientes. No usar --quit-after para acortar el drenaje.
+- Exportación local Web y tests/web_dlc3_smoke.py en Chromium con SwiftShader correctos. Aviso conocido de oclusión deshabilitada en Web. Sin pruebas de rendimiento Web. No se modificaron menús, controles, curvas de daño, articulaciones, impulsos ni trayectoria.
+- RX 6600, Forward+, 1080p Alto, 900 peatones, escritorio privado, 10 s sin capturas, seis disparos. Última corrida en .godot/av-gpu.log con 110,30 FPS de media, p95 de 14,58 ms, máximo de 43,58 ms, memoria estática final 126,29 MiB. Objetivo de 120 FPS pendiente. Las imágenes y logs bajo .godot son locales e ignorados por Git.
+- Corregida la pérdida de acentos de las primeras entradas de este archivo por la codificación de PowerShell.
+
+### Pendientes en orden de prioridad
+1. Próximo paso exacto: perfilar por separado body_contact.read y blood.tick en el caso de seis disparos de tests/blast.gd mediante tests/run_isolated_render.py. Comparar con la medición anterior antes de cambiar presupuestos. Evaluar agrupar las huellas pequeñas en MultiMesh. Mantener abundancia, lógica y calidad.
+2. Con autorización para escuchar, comparar las tres tomas de cada perfil y la mezcla durante caídas múltiples. Las mediciones con Dummy verifican eventos, no la percepción de peso. No hay terreno de tierra etiquetado en el distrito actual. Prop y pared usan heurística por capa, altura y normal salvo metadato explícito.
+3. Revisar esquinas finas y pendientes en cámara cercana. Las gotas físicas trazan segmentos y las huellas grandes prueban cuatro extremos. La niebla y las microgotas de relleno son visuales. El secado y el destello se verificaron en capturas de pavimento, sin cubrir cada material ni toda condición de luz.
+4. Si se pide publicar, seguir AGENTS.md. No regenerar WAV, repetir la auditoría ni rehacer trabajo terminado.

@@ -4,7 +4,10 @@ var look_delta := Vector2.ZERO
 var look_id := -1
 var learned := false
 var switch_id := -1
+var menu_id := -1
+var show_menu_button := false
 signal change_requested
+signal menu_requested
 static func enabled() -> bool:
 	if OS.has_feature("web"):
 		return bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0"))
@@ -19,11 +22,16 @@ func _ready() -> void:
 func clear() -> void:
 	look_id = -1
 	switch_id = -1
+	menu_id = -1
 	look_delta = Vector2.ZERO
 	queue_redraw()
 
 func _switch_rect() -> Rect2:
 	return Rect2(Vector2(24, maxf(0.0, size.y-104)), Vector2(218,80))
+
+# The appearance is small; a larger transparent target is easier to tap.
+func _menu_rect() -> Rect2:
+	return Rect2(Vector2(maxf(0.0, size.x - 104.0), 12.0), Vector2(92.0, 92.0))
 
 func take_look() -> Vector2:
 	var d := look_delta
@@ -35,17 +43,28 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		if not event.pressed or event.canceled:
+			if event.index == menu_id:
+				menu_id = -1
+				queue_redraw()
+				get_viewport().set_input_as_handled()
+				if not event.canceled and show_menu_button and _menu_rect().has_point(event.position):
+					menu_requested.emit()
+				return
 			if event.index == switch_id:
 				switch_id = -1
 				queue_redraw()
 			if event.index == look_id:
 				look_id = -1
+		elif show_menu_button and _menu_rect().has_point(event.position):
+			if menu_id == -1 and event.index != look_id and event.index != switch_id:
+				menu_id = event.index
+				queue_redraw()
 		elif _switch_rect().has_point(event.position):
 			if switch_id == -1:
 				switch_id = event.index
 				change_requested.emit()
 				queue_redraw()
-		elif look_id == -1 and event.index != switch_id:
+		elif look_id == -1 and event.index != switch_id and event.index != menu_id:
 			look_id = event.index
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag:
@@ -57,6 +76,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _draw() -> void:
+	if show_menu_button:
+		_draw_menu_button()
 	var rect := _switch_rect()
 	var button_style := StyleBoxFlat.new()
 	button_style.bg_color = Color("#81562de8") if switch_id != -1 else Color("#101820e8")
@@ -73,3 +94,20 @@ func _draw() -> void:
 		var origin := Vector2(20, 53)
 		draw_string_outline(font, origin, hint, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 22, 6, Color("#172330"))
 		draw_string(font, origin, hint, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 22, Color.WHITE)
+
+func _draw_menu_button() -> void:
+	var center := _menu_rect().get_center()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#172330d9") if menu_id != -1 else Color("#10182099")
+	style.border_color = Color("#d3e5e9aa")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(12)
+	draw_style_box(style, Rect2(center - Vector2(29.0, 29.0), Vector2(58.0, 58.0)))
+	# Simple return arrow, with an outline that remains legible over light backgrounds.
+	var tip := center + Vector2(-14.0, 0.0)
+	var tail := center + Vector2(14.0, 0.0)
+	var points := PackedVector2Array([center + Vector2(-3.0, -11.0), tip, center + Vector2(-3.0, 11.0)])
+	draw_polyline(points, Color("#101820"), 6.0, true)
+	draw_line(tip, tail, Color("#101820"), 6.0, true)
+	draw_polyline(points, Color("#f0f6f7"), 3.0, true)
+	draw_line(tip, tail, Color("#f0f6f7"), 3.0, true)

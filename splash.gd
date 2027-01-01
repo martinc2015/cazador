@@ -85,6 +85,8 @@ func _ready() -> void:
 	if get_parent().player.touch_mode:
 		touch = Touch.new()
 		touch.name = "ControlesTactiles"
+		touch.show_menu_button = OS.has_feature("web") and Touch.enabled()
+		touch.menu_requested.connect(_return_to_menu)
 		add_child(touch)
 		get_parent().player.touch_controls = touch
 	update_state(false)
@@ -154,6 +156,31 @@ func _restart_game() -> void:
 		await get_tree().create_timer(0.18, true).timeout
 	get_tree().paused = false
 	get_tree().change_scene_to_file("res://direct_start.tscn")
+
+func _return_to_menu() -> void:
+	if restart_pending or not is_instance_valid(touch) or not touch.show_menu_button:
+		return
+	restart_pending = true
+	var tree := get_tree()
+	touch.hide()
+	touch.clear()
+	tree.paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if OS.has_feature("web"):
+		JavaScriptBridge.get_interface("window").call("cazandoMusic", "stop")
+	var music := get_parent().get_parent().get_node_or_null("Musica") as AudioStreamPlayer
+	if music:
+		# Match the restart path: release audio before unloading the session.
+		music.stream_paused = false
+		music.stop()
+		music.stream = null
+		await tree.create_timer(0.18, true).timeout
+	tree.paused = false
+	var error := tree.change_scene_to_file("res://start_menu.tscn")
+	if error != OK:
+		restart_pending = false
+		update_state(get_parent().player.locked)
+		push_error("No se pudo volver al menú: %s" % error_string(error))
 
 func _input(event: InputEvent) -> void:
 	if touch != null or options.visible or not event is InputEventKey or not event.pressed or event.echo:

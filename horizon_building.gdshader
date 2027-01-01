@@ -35,6 +35,15 @@ void fragment() {
 	glass *= mix(1.0, 0.32 + 0.6 * smoothstep(0.32, 0.72, level.y), shop);
 	glass = mix(vec3(0.035, 0.043, 0.052), glass, clear);
 	stone *= 0.80 + 0.20 * smoothstep(0.02, 0.09, fract(level.y));
+	// Original procedural masonry detail, restricted to the visual-only skyline.
+	// Broader bands fade smoothly with pixel footprint instead of producing distant moire.
+	float floor_edge = min(fract(level.y), 1.0 - fract(level.y));
+	float cornice = 1.0 - smoothstep(max(0.0, 0.05 - soft_edge.y), 0.05 + soft_edge.y, floor_edge);
+	float jamb_edge = min(fract(level.x), 1.0 - fract(level.x));
+	float pilaster = 1.0 - smoothstep(max(0.0, 0.035 - soft_edge.x), 0.035 + soft_edge.x, jamb_edge);
+	float facade = 1.0 - step(0.5, abs(facade_normal.y));
+	stone *= mix(1.0, 0.96 + 0.04 * room, facade);
+	stone *= mix(1.0, 1.0 - 0.12 * cornice - 0.045 * pilaster, facade * (1.0 - shop));
 	ALBEDO = mix(stone, glass, windows);
 	EMISSION = vec3(0.075, 0.092, 0.101) * windows * clear * (1.0 - shop) * step(0.86, room);
 	ROUGHNESS = mix(0.93, 0.32, windows * clear);

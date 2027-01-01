@@ -50,7 +50,7 @@ func _ready() -> void:
 	options = Options.new(graphics)
 	add_child(options)
 	options.visibility_changed.connect(_sync_buttons)
-	options.closed.connect(play.grab_focus)
+	options.closed.connect(settings.grab_focus)
 	settings.pressed.connect(options.open)
 	var footer := _label(_build_caption(), 15, Color("#aebbc2"))
 	footer.name = "DatosVersion"
@@ -89,9 +89,9 @@ func _button(caption: String, primary: bool) -> Button:
 	var button := Button.new()
 	button.name = caption
 	button.text = caption
-	button.custom_minimum_size = Vector2(228,56)
+	button.custom_minimum_size = Vector2(228, 110 if graphics.touch_web else 56)
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.add_theme_font_size_override("font_size",24 if primary else 21)
+	button.add_theme_font_size_override("font_size",(30 if primary else 27) if graphics.touch_web else (24 if primary else 21))
 	for entry in [["normal","#88592e"],["hover","#aa743b"],["pressed","#68441f"]]:
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color(entry[1]) if primary else Color(entry[1]).lerp(Color("#26343e"),.85)
@@ -99,6 +99,12 @@ func _button(caption: String, primary: bool) -> Button:
 		style.set_border_width_all(1)
 		style.border_color = Color("#c3925c") if primary else Color("#607582")
 		button.add_theme_stylebox_override(entry[0],style)
+	var focus := StyleBoxFlat.new()
+	focus.draw_center = false
+	focus.border_color = Color("#6cebf1")
+	focus.set_border_width_all(3)
+	focus.set_corner_radius_all(9)
+	button.add_theme_stylebox_override("focus", focus)
 	return button
 
 func _sync_buttons() -> void:

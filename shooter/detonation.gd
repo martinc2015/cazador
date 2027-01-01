@@ -53,7 +53,7 @@ func setup(player):
 	for kind in ["road","concrete","wall","soil","prop","body","drag"]:
 		var bank := []
 		for i in 3:
-			bank.append(load("res://assets/audio/fall_%s_%d.wav"%[kind,i]))
+			bank.append(load("res://assets/audio/contact_%s_%d.wav"%[kind,i]))
 		takes[kind] = bank
 	var noise := NoiseTexture2D.new()
 	noise.width = 256
@@ -183,7 +183,7 @@ func play_contact(e: Dictionary):
 		return
 	var index := (int(previous.get(e.kind,0))+foley_rng.randi_range(1,2))%3
 	previous[e.kind] = index
-	var pitch := .87 if e.part==0 else (1.12 if e.part==1 else 1.29)
+	var pitch := .92 if e.part==0 else (1.03 if e.part==1 else 1.09)
 	var level := clampf(4.4*log(maxf(.01,e.energy/320.)),-17.,5.)
 	if e.kind=="drag":
 		level -= 6.

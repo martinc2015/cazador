@@ -75,7 +75,8 @@ func read(parts: Array, dt: float) -> Dictionary:
 			if energy<8. or energy<=max_energy:
 				continue
 			max_energy = energy
-			best = {"at":at,"normal":normal,"v":rel,"part":i,"kind":surface(other,normal,at),"energy":energy,"height":peak-y}
+			best = {"at":at,"normal":normal,"v":rel,"part":i,"kind":surface(other,normal,at),"energy":energy,"height":peak-y,
+				"air_pair":other is RigidBody3D and not other.freeze and not other.sleeping}
 	if not best.is_empty():
 		events += 1
 		delay = .115 if best.part==0 else .085

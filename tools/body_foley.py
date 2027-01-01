@@ -31,17 +31,17 @@ def env(delay, rise, tail):
 def render(kind):
     weight, grit, fabric, tail = profiles[kind]
     tail *= rng.uniform(.87,1.13)
-    # Damped pressure transient with a falling centre frequency.
-    f = rng.uniform(41,56)
-    low = np.sin(2*np.pi*(f*t-.73*np.exp(-t*53)))
-    x = weight*(low*.92+band(38,144)*.57)*env(0,.002,tail)
-    x += weight*.38*band(120,390)*env(.002,.002,.026)
-    for _ in range(6):
-        x += weight*.095*band(260,970)*env(rng.uniform(.003,.056),.001,.011)
-    # Several folds compress in succession. A slide has no impact onset.
-    for i in range(4):
-        offset = rng.uniform(.0,.021)+i*(.076 if not weight else .034)
-        x += (fabric*band(180,1150)+grit*band(900,4800))*env(offset,.013,tail*.65)
+    # One broad, low compression with soft tissue and cloth. No pitched
+    # oscillator or series of short percussive onsets on the way down.
+    mass = band(32,103)*env(0,.005,tail)
+    tissue = band(84,230)*env(.002,.006,tail*.63)
+    x = weight*(mass+.38*tissue)
+    x += weight*.12*band(185,490)*env(.009,.008,.042)
+    rustle = fabric*band(115,740)+grit*.53*band(640,2700)
+    if kind == "drag":
+        x += rustle*env(0,.038,.22)*(.84+.14*band(2,12))
+    else:
+        x += rustle*env(rng.uniform(.004,.018),.012,tail*1.19)
     x *= np.minimum(1,(.48-t)*24)
     x -= x.mean()
     return (x/max(abs(x))*23400).astype("<i2")
@@ -49,7 +49,7 @@ def render(kind):
 if __name__ == "__main__":
     for kind in profiles:
         for take in range(3):
-            path = ROOT / "assets/audio" / f"fall_{kind}_{take}.wav"
+            path = ROOT / "assets/audio" / f"contact_{kind}_{take}.wav"
             with wave.open(str(path),"wb") as w:
                 w.setparams((1,2,rate,0,"NONE","NONE"))
                 w.writeframes(render(kind).tobytes())

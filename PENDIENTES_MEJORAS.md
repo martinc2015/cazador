@@ -49,3 +49,19 @@ Capturas privadas de pavimento mojado, destello y secado en .godot/wet.png, lit.
 
 ## Entrega posterior al cierre local e7ba0af
 El usuario pidió subir siempre los cambios al terminar. Esta entrega incluye los cuatro commits locales y la actualización de esa regla. Para consultar el resultado, buscar en GitHub Actions el flujo de publicación del SHA de entrega y contrastar la versión con Pages.
+
+## Prioridad actual sobre los pendientes anteriores - audio de bazooka
+Base 8d9e4d2. Aislar disparo, vuelo, cola de explosión y contactos. Comparar con y sin personajes, quitar el origen de los golpes artificiales y verificar los recursos exportados en Web. No tocar física, controles ni imagen.
+
+### Aislamiento inicial
+Se reconstruyó la síntesis original de ignition, jet y blast desde el historial de trabajo con semilla 823 y se comparó el PCM. Cero muestras diferentes en las tres pistas. El disparo tiene cuatro pulsos de ruido y sinusoide amortiguada de 102 a 190 ms. La explosión tiene 60 de 270 a 2680 ms. Ambos los repiten con cinco retardos. Jet es continuo. Los escombros y el frente de presión visuales no disparan audio independiente. La biblioteca de contactos se activa por separado. Comparación instrumental sin altavoces. Siguiente paso: disparos controlados sin personas y con ocho.
+
+### Comparación anterior al cambio
+tests/launcher_audio.gd disparó dos veces al mismo pavimento, cuadro 15 en ambos casos. Sin personajes se reprodujeron ignition, jet y blast con cero voces de contacto. Con ocho se usaron los mismos archivos y la primera voz corporal llegó al cuadro 96. Los pulsos estaban impresos en la mezcla aun en la calle vacía. Se reemplazaron los generadores de presión y disparo sin pulsos ni repeticiones circulares, y el foley por ruido de banda grave sin ataques en serie. El jet continuo queda intacto. Siguiente paso: importar, comparar ambas escenas y verificar bytes del PCK Web.
+
+### Corrección y comprobación final de audio
+- arcade_action.gd reproduce launcher_exhaust.wav en _launch_pulse y launcher_pressure.wav en _launch_flash. tools/launcher_audio.py conserva la base de presión y gases con reverberación difusa causal. Se eliminaron los 64 ataques de seno y ruido con caída exp(-91t) y sus copias. scripts/action_sfx.py conserva solo la generación de la ametralladora.
+- tools/body_foley.py genera 21 contact_*.wav con compresión grave, tejido y roce sin oscilador ni sucesión de clics. shooter/detonation.gd usa las nuevas tomas y una variación de tono menos aguda para extremidades. shooter/body_contact.gd informa si el otro cuerpo está en movimiento para que _body_hit omita solo el audio de ese par. No se tocaron impulsos, efectos gráficos ni jugabilidad.
+- Godot 4.7.2 con Dummy a 60 Hz, tests/launcher_audio.gd. Tras el cambio los dos tiros impactaron en el mismo punto y cuadro que antes. Cero voces de contacto sin personajes y 12 eventos de audio con ocho, el primero en el cuadro 96. Comparación PCM instrumental en ventanas Hann de 10 ms y banda 900–8900 Hz. En los primeros tres segundos, desde los 80 ms, 19 ventanas superaban en 8 dB la mediana móvil de 150 ms en blast y ninguna en launcher_pressure. Pico de ambos WAV de −2,1 dBFS.
+- Exportación Web local y prueba Chromium/SwiftShader correctas con advertencia conocida de oclusión. node tests/web_launcher_audio.mjs .godot/cazweb/index.pck comprobó mapa y bytes de los 24 recursos incluidos tras splitDistrict, sin rutas retiradas. No se consultó el despliegue remoto.
+- Se entrega en main con el commit que contiene este registro. Próximo paso prioritario: validar de oído disparo, cola de explosión y caídas sobre pavimento. El análisis fue silencioso, sin escucha subjetiva. No dar por confirmada la percepción del timbre hasta entonces.

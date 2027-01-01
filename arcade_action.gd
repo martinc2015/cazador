@@ -79,7 +79,7 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 	impact_sound.max_polyphony = 3
 	impact_sound.volume_db = -12.0
 	add_child(impact_sound)
-	launcher_sound.stream = preload("res://assets/audio/blast.wav")
+	launcher_sound.stream = preload("res://assets/audio/launcher_pressure.wav")
 	launcher_sound.volume_db = -9.0
 	launcher_sound.unit_size = 11.
 	# Keep each tail anchored at its own impact. Leave the music and
@@ -100,7 +100,7 @@ func setup(p: CharacterBody3D, people: Node3D, settings: Graphics) -> void:
 		tail.bus = launch_sound.bus
 		crowd.add_child(tail)
 		tails.append(tail)
-	launch_sound.stream = preload("res://assets/audio/ignition.wav")
+	launch_sound.stream = preload("res://assets/audio/launcher_exhaust.wav")
 	launch_sound.volume_db = -8.0
 	launch_sound.max_polyphony = 1
 	add_child(launch_sound)
@@ -321,7 +321,9 @@ func _spray(at: Vector3,v: Vector3,serial: int):
 func _body_hit(e: Dictionary,serial: int):
 	if player.camera.global_position.distance_squared_to(e.at)>3600.:
 		return
-	launcher.fx.play_contact(e)
+	# A mid-air collision may affect the simulation, but is not a landing.
+	if not e.get("air_pair",false):
+		launcher.fx.play_contact(e)
 	if e.kind=="drag":
 		blood.stamp(e.at,e.normal,.28,"road")
 	elif e.energy>38.:

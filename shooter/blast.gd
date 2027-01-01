@@ -216,6 +216,8 @@ func detonate(at: Vector3,normal: Vector3,direct: Dictionary,part := 0):
 					break
 		moving[n.serial] = rig
 		action._spray(center,v,n.serial)
+		if not dead or struck:
+			action.blood.launch_spray(rig.bodies[part if struck else 0],at if struck else center,struck,normal)
 	update(0.)
 	action.overlay.queue_redraw()
 

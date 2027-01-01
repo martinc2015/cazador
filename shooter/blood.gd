@@ -21,6 +21,9 @@ var elapsed := 0.
 var next_dry := 0.
 var quality := 2
 var settled_count := 0
+const TRAIL_LIMIT := [2,3,5,7]
+var trails: Array[CPUParticles3D] = []
+var following := {}
 
 # A smaller satellite shares the primary trajectory or contact plane.
 # Both parts use a single draw, one material and the original collision budget.
@@ -81,6 +84,54 @@ func setup(system, camera: Camera3D):
 		add_child(item)
 		item.hide()
 		spare.append(item)
+
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([Color(.89,.01,.02),Color(.12,.002,.009)])
+	for i in TRAIL_LIMIT.back():
+		var emitter := CPUParticles3D.new()
+		emitter.emitting = false
+		emitter.one_shot = true
+		emitter.local_coords = false
+		emitter.mesh = twins[i%twins.size()]
+		emitter.material_override = drops
+		emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		emitter.particle_flag_align_y = true
+		emitter.lifetime_randomness = .36
+		emitter.randomness = .42
+		emitter.gravity = Vector3.DOWN*9.8
+		emitter.damping_min = 1.2
+		emitter.damping_max = 3.
+		emitter.color_ramp = ramp
+		add_child(emitter)
+		trails.append(emitter)
+
+# World-space droplets keep flying after the body has moved past them.
+# Slot zero is reserved for a direct hit, even in a dense crowd.
+func launch_spray(body: RigidBody3D,at: Vector3,direct: bool,normal: Vector3):
+	var distance := view.global_position.distance_to(at)
+	if distance>(46. if direct else 28.):
+		return
+	var slot := 0 if direct else 1
+	while slot<TRAIL_LIMIT[quality] and trails[slot].emitting:
+		slot += 1
+	if slot>=TRAIL_LIMIT[quality]:
+		return
+	var p := trails[slot]
+	p.amount = [18,26,40,52][quality]*(3 if direct else 1)
+	p.lifetime = 1.16 if direct else .96
+	p.explosiveness = .67 if direct else .63
+	p.scale_amount_min = .65 if direct else .38
+	p.scale_amount_max = 1.85 if direct else 1.26
+	p.initial_velocity_min = 6.5 if direct else 3.4
+	p.initial_velocity_max = 14. if direct else 8.
+	p.spread = 68.
+	# The first spray rebounds from the entry surface, clear of the fireball.
+	var axis := normal if direct else body.linear_velocity.normalized()
+	p.direction = (axis+Vector3.UP*.72).normalized()
+	p.global_position = at
+	p.restart()
+	p.emitting = true
+	following[slot] = {"source":body,"until":elapsed+p.lifetime*(1.-p.explosiveness)}
 
 func paint(item: MeshInstance3D,kind: String):
 	if not item.material_override:
@@ -178,6 +229,8 @@ func project(at: Vector3,v: Vector3):
 
 func tick(dt: float,gun_marks: Array):
 	elapsed += dt
+	if not following.is_empty():
+		_follow_spray()
 	if elapsed>=next_dry:
 		next_dry = elapsed+.36
 		for mark in marks:
@@ -205,3 +258,14 @@ func tick(dt: float,gun_marks: Array):
 		obj.global_transform = Transform3D(Basis(Quaternion(Vector3.UP,drop.v.normalized())),end)
 		obj.scale = Vector3(1.,.42+speed*.19,1.)*drop.radius
 		obj.show()
+
+func _follow_spray():
+	for i in following.keys():
+		var trail: Dictionary = following[i]
+		var body: RigidBody3D = trail.source
+		var emitter: CPUParticles3D = trails[i]
+		if elapsed>=trail.until or not is_instance_valid(body) or body.freeze:
+			emitter.emitting = false
+			following.erase(i)
+		else:
+			emitter.global_position = body.global_position

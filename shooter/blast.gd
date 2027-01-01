@@ -129,6 +129,9 @@ func push_detached(rig: Rag,at: Vector3,source: Vector3,hit_group: int):
 func detonate(at: Vector3,normal: Vector3,direct: Dictionary,part := 0):
 	var source := at+normal*.045
 	var hit_id: int = direct.get("serial",-1)
+	# Give the entry splash first use of the shared droplet budget.
+	if hit_id>=0:
+		action.blood.project(at,normal*8.5,true)
 	var quality: int = action.launcher.fx.quality
 	# Budget only inter-body contacts on distant limbs. World collisions,
 	# trajectory, profile, damage and number of physical pieces are unchanged.

@@ -90,8 +90,18 @@ func run():
 		victim.render_pos = Vector2(0,11.4)
 		var direct: Dictionary = blast.trace(from,Vector3(0,1,10.))
 		check(direct.get("npc",{}).get("serial",-1)==54,"short hit")
+		var blood = a.blood
+		check(not blood.following.has(0) and blood.trails[1].amount==40,"radial spray stays at High density")
+		# The action loop is paused in this test. Drain earlier droplets.
+		blood.tick(2.,a.marks)
 		blast.detonate(direct.position,direct.normal,victim)
 		check(crowd.defeated.has(54),"direct kill")
+		var spray: CPUParticles3D = blood.trails[0]
+		check(spray.amount==200 and blood.following.has(0),"direct spray density")
+		check(spray.lifetime*(1.-spray.explosiveness)>.5,"direct spray lasts beyond flash")
+		check(blood.flying.size()>=10 and blood.flying.size()<=blood.STREAMS[blood.quality],"bounded entry splash")
+		for drop in blood.flying.slice(0,10):
+			check(drop.mesh.global_position.is_equal_approx(direct.position) and drop.radius>=.52,"entry splash origin and size")
 		var full = blast.rigs[54]
 		check(full.cuts==1022 and full.bodies.size()==10,"direct separation")
 		var masks := {}

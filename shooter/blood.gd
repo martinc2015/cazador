@@ -117,11 +117,13 @@ func launch_spray(body: RigidBody3D,at: Vector3,direct: bool,normal: Vector3):
 	if slot>=TRAIL_LIMIT[quality]:
 		return
 	var p := trails[slot]
-	p.amount = [18,26,40,52][quality]*(3 if direct else 1)
-	p.lifetime = 1.16 if direct else .96
-	p.explosiveness = .67 if direct else .63
-	p.scale_amount_min = .65 if direct else .38
-	p.scale_amount_max = 1.85 if direct else 1.26
+	# Keep the direct spray visible as the fireball clears. Only one
+	# emitter gets this density, regardless of how many people are nearby.
+	p.amount = [18,26,40,52][quality]*(5 if direct else 1)
+	p.lifetime = 1.42 if direct else .96
+	p.explosiveness = .56 if direct else .63
+	p.scale_amount_min = .78 if direct else .38
+	p.scale_amount_max = 2.08 if direct else 1.26
 	p.initial_velocity_min = 6.5 if direct else 3.4
 	p.initial_velocity_max = 14. if direct else 8.
 	p.spread = 68.
@@ -213,11 +215,13 @@ func stamp(at: Vector3,n: Vector3,size: float,kind: String,pool := false):
 func rest(e: Dictionary,_serial: int):
 	stamp(e.at,e.normal,rng.randf_range(1.12,1.85),e.kind,true)
 
-func project(at: Vector3,v: Vector3):
+func project(at: Vector3,v: Vector3,direct := false):
 	var distance := view.global_position.distance_to(at)
 	if distance>46.:
 		return
 	var count: int = 1 if distance>23. else [2,3,5,7][quality]
+	if direct:
+		count *= 2
 	for i in count:
 		if flying.size()>=STREAMS[quality] or spare.is_empty():
 			break
@@ -225,7 +229,8 @@ func project(at: Vector3,v: Vector3):
 		item.global_position = at
 		var impulse := v.limit_length(15.)*rng.randf_range(.19,.52)
 		impulse += Vector3(rng.randf_range(-2.,2.),rng.randf_range(.42,2.7),rng.randf_range(-2.,2.))
-		flying.append({"mesh":item,"v":impulse,"age":0.,"radius":rng.randf_range(.29,.85)})
+		var radius := rng.randf_range(.52,1.18) if direct else rng.randf_range(.29,.85)
+		flying.append({"mesh":item,"v":impulse,"age":0.,"radius":radius})
 
 func tick(dt: float,gun_marks: Array):
 	elapsed += dt

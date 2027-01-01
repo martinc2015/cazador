@@ -33,6 +33,7 @@ func _init(owner):
 	query.exclude = [owner.player.get_rid()]
 	image = Image.create(31,maxi(1,crowd.walkers.size()),false,Image.FORMAT_RGBAF)
 	texture = ImageTexture.create_from_image(image)
+	crowd.landing = preload("res://shooter/landing.gd").new(sight,image)
 	for mat in [crowd.shared_material,crowd.far_material]:
 		if mat:
 			mat.set_shader_parameter("rag_pose",texture)
@@ -171,15 +172,8 @@ func detonate(at: Vector3,normal: Vector3,direct: Dictionary,part := 0):
 		var first := not rigs.has(n.serial)
 		var rig
 		if first:
-			var boxes: Array = sight._standing_hitboxes(n)
-			var start: Transform3D = sight._transform(n)
-			if dead or n.has("reaction") or n.has("panic"):
-				if not dead:
-					pose = crowd._reaction_pose(n) if n.has("reaction") else crowd.panic_pose(n,start)
-				var adjust := pose*start.affine_inverse()
-				for box in boxes:
-					box[0] = adjust*box[0]
-					box[1] = adjust*box[1]
+			if not dead and (n.has("reaction") or n.has("panic")):
+				pose = crowd._reaction_pose(n) if n.has("reaction") else crowd.panic_pose(n,pose)
 			if not dead:
 				n.hp = 1
 				if crowd.receive_hit(n,1,0,dir,center).defeated_now:
@@ -193,7 +187,7 @@ func detonate(at: Vector3,normal: Vector3,direct: Dictionary,part := 0):
 				reserve()
 			rig = spare.pop_back()
 			var close := center.distance_to(eye)<near_range
-			rig.build(n,boxes,pose,close)
+			rig.build(n,sight,n.get("landing_pose",pose),close)
 			rig.collision.connect(action._body_hit)
 			rig.settled.connect(action.blood.rest)
 			rigs[n.serial] = rig
@@ -224,8 +218,9 @@ func detonate(at: Vector3,normal: Vector3,direct: Dictionary,part := 0):
 func update(dt: float):
 	if dt>0 and moving.is_empty() and spare.size()<mini(16 if web else 36,crowd.walkers.size()-rigs.size()):
 		reserve()
-	if moving.is_empty():
+	if moving.is_empty() and not crowd.landing.dirty:
 		return
+	crowd.landing.dirty = false
 	for id in moving.keys():
 		if moving[id].sync(image,dt):
 			moving.erase(id)

@@ -76,6 +76,8 @@ var defeated := {}
 # Serials with a live root simulation; entries leave the list when the body
 # settles and its rest pose is frozen, so idle corpses cost nothing per tick.
 var active_falls: Array[int] = []
+const Landing := preload("res://shooter/landing.gd")
+var landing: Landing
 var shooter := false
 var city_blocks: Array[AABB] = []
 var blockers: Array[AABB] = []
@@ -182,6 +184,9 @@ func receive_hit(npc: Dictionary, zone: int, side: int, shot_dir: Vector3, hit_p
 	npc.erase("reaction_t")
 	npc.erase("reaction_phase")
 	npc.erase("rest_pose")
+	npc.erase("landing_pose")
+	npc.erase("landing_local")
+	npc.erase("landing_plan")
 	npc.contacts.clear()
 	defeated[serial] = 0.0
 	_start_fall_sim(npc,plan)
@@ -399,8 +404,12 @@ func _step_fall(npc: Dictionary, delta: float) -> bool:
 		origin.y = surface_height(Vector2(origin.x,origin.z))-target_min_y
 		npc.rest_pose = Transform3D(rest,origin)
 		defeated[serial] = 1.0
+		if landing:
+			landing.update(npc,npc.rest_pose,true)
 		npc.erase("fall_sim")
 		return true
+	if landing:
+		landing.update(npc,_sim_pose(npc),false)
 	return false
 
 func _reaction_pose(npc: Dictionary) -> Transform3D:
@@ -989,7 +998,10 @@ func _push_visible(npc: Dictionary, here: Vector2, level: int) -> void:
 		var rest := 0.28 if phase < 0.5 else 0.78
 		var code := int((npc.get("fall_plan",{}) as Dictionary).get("code",0)) if npc.has("fall_plan") else 0
 		gait.g = -1.0-lerpf(phase,rest,smoothstep(0.06,0.65,t))-2.0*float(code)
-		if npc.has("rag"):
+		if npc.has("landing_pose"):
+			rot = npc.landing_pose.basis
+			origin = npc.landing_pose.origin
+		if npc.has("rag") or npc.has("landing_pose"):
 			gait.r = -1.-float(npc.serial)
 			gait.g = -1.-phase
 		# Include the horizontal figure in this batch's culling bounds.

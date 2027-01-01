@@ -233,9 +233,40 @@ void vertex(){
 			if(!use_a) a=use_b?b:owner;
 			if(!use_b) b=use_a?a:owner;
 		}
-		mat4 correction=rag(a,id)*blend+rag(b,id)*(1.-blend);
+		mat4 correction=rag(a,id);
+		if(a!=b && blend<1.) correction=correction*blend+rag(b,id)*(1.-blend);
+		// The long hem on profiles 18/38 spans both thighs in one triangle.
+		// Follow their mean motion only while the legs share the same island.
+		if((style==18. || style==38.) && fabric==1. && cuts==0 && surface_pos.y<.94){
+			float hem=smoothstep(.48,.58,surface_pos.y)*(1.-smoothstep(.83,.94,surface_pos.y));
+			correction=correction*(1.-hem)+(rag(4,id)+rag(8,id))*(.5*hem);
+		}
+		// Keep the inner garment seams on the torso. Only attenuate the
+		// post-skin displacement, never the gait or a detached island.
+		if(a==2 || a==6 || b==2 || b==6){
+			float underarm=smoothstep(1.14,1.28,surface_pos.y)*(1.-smoothstep(1.32,1.43,surface_pos.y));
+			float seam=underarm*(1.-smoothstep(.12,.215,abs(surface_pos.x)));
+			if(island(a,cuts)==0) correction=correction*(1.-seam)+mat4(1.)*seam;
+		}
+		if(a==4 || a==8 || b==4 || b==8){
+			float seam=smoothstep(.71,.85,surface_pos.y)*(1.-smoothstep(.012,.105,abs(surface_pos.x)));
+			if(island(a,cuts)==0) correction=correction*(1.-seam)+mat4(1.)*seam;
+		}
 		VERTEX=(correction*vec4(VERTEX,1.)).xyz;
 		NORMAL=normalize(mat3(correction)*NORMAL);
+		// Final skin clearance for cuffs, soles and hair outside the capsules.
+		vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+		if(world.y<.30){
+			vec2 grid=abs(mod(world.xz+24.,48.)-24.);
+			float pavement=.1455*smoothstep(6.32,6.55,min(grid.x,grid.y));
+			vec2 market=abs(world.xz-vec2(16.,-16.))-vec2(6.50,6.45);
+			float floor_y=mix(.29,pavement,smoothstep(0.,.13,max(market.x,market.y)));
+			// Inverse of a rotated, non-uniformly scaled basis applied to world up.
+			vec3 up=vec3(MODEL_MATRIX[0].y,MODEL_MATRIX[1].y,MODEL_MATRIX[2].y);
+			vec3 scale2=vec3(dot(MODEL_MATRIX[0].xyz,MODEL_MATRIX[0].xyz),
+				dot(MODEL_MATRIX[1].xyz,MODEL_MATRIX[1].xyz),dot(MODEL_MATRIX[2].xyz,MODEL_MATRIX[2].xyz));
+			VERTEX+=up/scale2*max(0.,floor_y+.001-world.y);
+		}
 	}else if(down){
 		// Packed hit code: whole 2.0 steps above the frozen phase (crowd.gd).
 		float hit_code=floor((-1.-INSTANCE_CUSTOM.g)*.5);

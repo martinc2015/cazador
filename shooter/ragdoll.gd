@@ -3,6 +3,12 @@ extends Node3D
 # extra foot entries in the weapon hitboxes. All landmarks are in metres.
 const PARENT = [-1,0,0,2,0,4,0,6,0,8]
 const MASS = [34.,5.3,2.4,1.65,8.7,4.6,2.4,1.65,8.7,4.6]
+# Fraction along each segment, proximal to distal. The shin includes the shoe.
+const BALANCE = [.5,.5,.44,.43,.44,.55,.44,.43,.44,.55]
+const WORLD_MASK := 1 | 2 | 8 | 16 | 32
+const BODY_MASK := 4
+const FLIGHT_DAMP := 1.05
+const ROLL_DAMP := 3.25
 const RADII = [.158,.132,.066,.053,.099,.068,.066,.053,.099,.068]
 const HINGES = [3,5,7,9]
 var joints: Array[Joint3D] = []
@@ -34,13 +40,14 @@ func reserve(player: CharacterBody3D):
 	for i in PARENT.size():
 		var body := RigidBody3D.new()
 		body.mass = MASS[i]*mass_factor
+		body.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 		body.max_contacts_reported = 2
 		body.collision_layer = 0
 		body.collision_mask = 0
 		body.freeze = true
 		body.position = Vector3(i*3.,-200.,get_index()*3.)
-		body.angular_damp = 2.5 if i in HINGES else 1.85
-		body.linear_damp = .18
+		body.angular_damp = 1.65 if i in HINGES else FLIGHT_DAMP
+		body.linear_damp = .06
 		body.physics_material_override = mat
 		var shape := CollisionShape3D.new()
 		shape.shape = CapsuleShape3D.new()
@@ -110,7 +117,7 @@ func _hinge(hinge: HingeJoint3D, anchor: Vector3, upper: Vector3, lower: Vector3
 	hinge.set_param(HingeJoint3D.PARAM_LIMIT_LOWER,minf(0.,deg_to_rad(4.)-flex))
 	hinge.set_param(HingeJoint3D.PARAM_LIMIT_UPPER,max_flex-flex)
 
-func build(person: Dictionary, sight, pose: Transform3D, detailed: bool):
+func build(person: Dictionary, sight, pose: Transform3D, detailed: bool, stride_rate := 0.):
 	npc = person
 	split_rng.seed = int(npc.serial)*17839+int(mass_factor*10000.)
 	base = pose
@@ -133,6 +140,7 @@ func build(person: Dictionary, sight, pose: Transform3D, detailed: bool):
 		var cap := 1.35 if i == 0 else (.65 if i == 1 else (1.85 if part.size()==3 else 1.05))
 		capsule.height = maxf(2*capsule.radius,a.distance_to(b)+capsule.radius*cap)
 		body.global_transform = Transform3D(Basis(Quaternion(Vector3.UP,(b-a).normalized())),(a+b)*.5)
+		body.center_of_mass = Vector3.UP*(BALANCE[i]-.5)*a.distance_to(b)
 		if part.size()==4:
 			var shoe: CollisionShape3D = body.get_child(1)
 			var heel: Vector3 = part[2]
@@ -140,8 +148,8 @@ func build(person: Dictionary, sight, pose: Transform3D, detailed: bool):
 			shoe.shape.radius = .052*person.wide
 			shoe.shape.height = heel.distance_to(toe)+2.*shoe.shape.radius
 			shoe.global_transform = Transform3D(Basis(Quaternion(Vector3.UP,heel.direction_to(toe))),(heel+toe)*.5)
-		body.collision_layer = 4
-		body.collision_mask = 15 if detailed or i<2 else 11
+		body.collision_layer = BODY_MASK
+		body.collision_mask = WORLD_MASK | BODY_MASK if detailed or i<2 else WORLD_MASK
 		bind.append(body.global_transform.affine_inverse()*base)
 		anchors.append(local*a)
 		if i>0:
@@ -168,6 +176,39 @@ func build(person: Dictionary, sight, pose: Transform3D, detailed: bool):
 		person.erase("landing_local")
 		person.erase("landing_plan")
 		person.erase("landing_pose")
+	elif stride_rate>0.:
+		_inherit_stride(sight,stride_rate)
+
+# Estimate local momentum over the last animation step, including phase wrap.
+# Remove the mean translation because kick already inherits route velocity.
+func _inherit_stride(sight, rate: float):
+	var previous := landmarks(sight,{"type":npc.type,"gait":npc.gait,
+		"fall_phase":fposmod(npc.fall_phase-rate/60.,1.)},base)
+	var turn := Vector3.UP*clampf(npc.get("yaw_rate",0.),-3.,3.)
+	var mean := Vector3.ZERO
+	var total := 0.
+	for i in bodies.size():
+		var body := bodies[i]
+		var end := 2 if previous[i].size()==3 else 1
+		var a: Vector3 = previous[i][0]
+		var b: Vector3 = previous[i][end]
+		var axis := a.direction_to(b)
+		var center := body.to_global(body.center_of_mass)
+		var velocity := (center-a.lerp(b,BALANCE[i]))*60.
+		velocity += turn.cross(center-base.origin)
+		body.linear_velocity = velocity
+		body.angular_velocity = (axis.cross(body.global_basis.y)*60.+turn).limit_length(12.)
+		mean += velocity*body.mass
+		total += body.mass
+	mean /= total
+	for body in bodies:
+		body.linear_velocity -= mean
+
+func inherit_fall(sim: Dictionary):
+	var omega: Vector3 = sim.w
+	for body in bodies:
+		body.angular_velocity = omega
+		body.linear_velocity = sim.vel+omega.cross(body.to_global(body.center_of_mass)-sim.origin)
 
 # Centre the swing cone on the anatomy, not the instantaneous walk angle.
 # Offset it outwards to allow abduction but restrict crossing the midline.
@@ -192,7 +233,7 @@ func set_detail(detailed: bool):
 		return
 	high_detail = detailed
 	for i in range(2,bodies.size()):
-		bodies[i].collision_mask = 15 if detailed else 11
+		bodies[i].collision_mask = WORLD_MASK | BODY_MASK if detailed else WORLD_MASK
 
 # A bit represents the missing joint above a segment. Uncut children retain
 # their original constraint and follow the same independently moving island.
@@ -224,10 +265,45 @@ func separate(speed: float, point: Vector3, direct: bool) -> int:
 			group[i] = i if cuts & (1<<i) else group[PARENT[i]]
 	return added
 
-func impulse(root: int,v: Vector3,prior: Vector3):
+# Relative exposure per unit mass. A free hand leads the heavier upper arm.
+const RESPONSE = [1.,1.03,1.09,1.18,.94,1.08,1.09,1.18,.94,1.08]
+
+func impulse(root: int,v: Vector3,prior: Vector3,point: Vector3):
 	still[root] = 0.
-	var pivot := bodies[root].global_position
-	var spin := Vector3(split_rng.randf_range(-1.,1.),split_rng.randf_range(-.8,.8),split_rng.randf_range(-1.,1.))*v.length()*.47
+	var center := Vector3.ZERO
+	var total := 0.
+	var response := 0.
+	for i in bodies.size():
+		if group[i]!=root:
+			continue
+		var body := bodies[i]
+		center += body.to_global(body.center_of_mass)*body.mass
+		total += body.mass
+		response += RESPONSE[i]*body.mass
+	center /= total
+	response /= total
+	# Approximate the pressure centre on the exposed side of the trunk.
+	# Only the component perpendicular to the launch can produce a turn.
+	var trunk := bodies[root]
+	var delta := v/mass_factor
+	var lever := (trunk.global_position-center)*.24
+	var toward := center.direction_to(point)
+	lever += trunk.global_basis.y*toward.dot(trunk.global_basis.y)*RADII[root]
+	lever += trunk.global_basis*Vector3(split_rng.randf_range(-.055,.055),
+		split_rng.randf_range(-.065,.065),split_rng.randf_range(-.055,.055))
+	var torque := lever.cross(delta)
+	var axis := torque.normalized()
+	var inertia := 0.
+	for i in bodies.size():
+		if group[i]==root:
+			var body := bodies[i]
+			var offset := body.to_global(body.center_of_mass)-center
+			inertia += body.mass*(offset.cross(axis).length_squared()+.5*RADII[i]*RADII[i])
+	var spin := torque*total/inertia
+	var limit := 4.2 if root==0 else 9.
+	spin /= sqrt(1.+spin.length_squared()/(limit*limit))
+	# Both the differential push and rotation have zero net translation.
+	# Keep existing momentum on reimpact, including newly separated limbs.
 	for i in bodies.size():
 		if group[i]!=root:
 			continue
@@ -235,24 +311,26 @@ func impulse(root: int,v: Vector3,prior: Vector3):
 		body.freeze = false
 		body.sleeping = false
 		if root!=0:
-			body.angular_damp = 3.25
+			body.angular_damp = ROLL_DAMP
 			body.linear_damp = .32
-		var drift := spin.cross(body.global_position-pivot)
-		body.linear_velocity = (body.linear_velocity+prior+v*split_rng.randf_range(.985,1.015)/mass_factor+drift).limit_length(23.)
+		elif i==0:
+			body.angular_damp = FLIGHT_DAMP
+		var drift := spin.cross(body.to_global(body.center_of_mass)-center)
+		body.linear_velocity = (body.linear_velocity+prior+delta*(RESPONSE[i]/response)+drift).limit_length(23.)
 		body.continuous_cd = true
-		body.angular_velocity = (body.angular_velocity+spin*split_rng.randf_range(.94,1.06)).limit_length(19.)
+		body.angular_velocity = (body.angular_velocity+spin).limit_length(19.)
 
 func kick(v: Vector3,prior: Vector3,point: Vector3,direct: bool) -> int:
 	quiet = 0.
 	grounded = 0.
 	var added := separate(v.length(),point,direct)
-	impulse(0,v,prior)
+	impulse(0,v,prior,point)
 	for i in range(1,bodies.size()):
 		if added & (1<<i):
 			var radial := point.direction_to(bodies[i].global_position)
 			var drift := v.rotated(Vector3.UP,split_rng.randf_range(-.54,.54))
 			var velocity := drift*.76+(radial+Vector3.UP*.6)*v.length()*.33
-			impulse(i,velocity,prior)
+			impulse(i,velocity,prior,point)
 	contact.launch(bodies)
 	return added
 
@@ -323,6 +401,15 @@ func sync(image: Image, dt: float) -> bool:
 	var pos := trunk.global_position
 	var speed := trunk.linear_velocity
 	var report := contact.read(bodies,dt)
+	if cuts and not trunk.freeze:
+		# A detached thigh cannot support the trunk. Increase rolling resistance
+		# only while its own group has a slow, load-bearing contact.
+		if not contact.support.is_empty() and group[contact.support.part]!=0:
+			contact.support.clear()
+		var rolling := not contact.support.is_empty() and speed.length_squared()<9.
+		var damp := ROLL_DAMP if rolling else FLIGHT_DAMP
+		if not is_equal_approx(trunk.angular_damp,damp):
+			trunk.angular_damp = damp
 	if not report.is_empty():
 		collision.emit(report,npc.serial)
 	var root := trunk.global_transform*bind[0]

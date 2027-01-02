@@ -161,7 +161,9 @@ func stamp(at: Vector3,n: Vector3,size: float,kind: String,pool := false):
 	var up := Vector3.UP.slide(n).normalized() if wall else Vector3.RIGHT.rotated(Vector3.UP,rng.randf()*TAU).slide(n).normalized()
 	var basis := Basis(up.cross(n).normalized(),up,n)
 	# Sample the footprint against the real scene to reject edges and voids.
-	var center: Dictionary = blast.ray(at+n*.09,at-n*.12)
+	# Resting contacts also occur on furniture, awnings and balconies.
+	var mask := preload("res://shooter/ragdoll.gd").WORLD_MASK if pool else 11
+	var center: Dictionary = blast.ray(at+n*.09,at-n*.12,mask)
 	if center.is_empty() or center.normal.dot(n)<.93:
 		return
 	at = center.position
@@ -170,7 +172,7 @@ func stamp(at: Vector3,n: Vector3,size: float,kind: String,pool := false):
 	if size>.19:
 		for axis in [basis.x,-basis.x,basis.y,-basis.y]:
 			var p: Vector3 = at+axis*size*.44
-			var result: Dictionary = blast.ray(p+n*.045,p-n*.045)
+			var result: Dictionary = blast.ray(p+n*.045,p-n*.045,mask)
 			if result.is_empty() or result.normal.dot(n)<.97 or absf(n.dot(result.position-p))>.009:
 				size *= .32
 				break
@@ -179,7 +181,7 @@ func stamp(at: Vector3,n: Vector3,size: float,kind: String,pool := false):
 	var width := size*rng.randf_range(.76,1.18)
 	var reach := .65 if variant%2==0 else .79
 	var probe := at+basis.x*width*reach*(-1. if variant<2 else 1.)
-	var edge: Dictionary = blast.ray(probe+n*.045,probe-n*.045)
+	var edge: Dictionary = blast.ray(probe+n*.045,probe-n*.045,mask)
 	if edge.is_empty() or edge.normal.dot(n)<.97 or absf(n.dot(edge.position-probe))>.009:
 		width *= .5
 		variant = (variant+2)%4

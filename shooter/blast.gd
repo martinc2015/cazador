@@ -119,7 +119,7 @@ func push_detached(rig: Rag,at: Vector3,source: Vector3,hit_group: int):
 		var dir := at.direction_to(rig.bodies[root].global_position)
 		dir.y = maxf(.48,dir.y+.45)
 		var v := dir.normalized()*curve(0. if root==hit_group else targets[root],SPEED)
-		rig.impulse(root,v,Vector3.ZERO)
+		rig.impulse(root,v,Vector3.ZERO,at)
 		if root==hit_group:
 			action._spray(at,v,rig.npc.serial)
 	if not targets.is_empty():
@@ -175,6 +175,10 @@ func detonate(at: Vector3,normal: Vector3,direct: Dictionary,part := 0):
 		var first := not rigs.has(n.serial)
 		var rig
 		if first:
+			var fall: Dictionary = n.get("fall_sim",{})
+			var stride_rate := 0.
+			if not dead and not n.has("reaction"):
+				stride_rate = n.gait.g*prior.length()/maxf(.01,n.speed)
 			if not dead and (n.has("reaction") or n.has("panic")):
 				pose = crowd._reaction_pose(n) if n.has("reaction") else crowd.panic_pose(n,pose)
 			if not dead:
@@ -190,7 +194,9 @@ func detonate(at: Vector3,normal: Vector3,direct: Dictionary,part := 0):
 				reserve()
 			rig = spare.pop_back()
 			var close := center.distance_to(eye)<near_range
-			rig.build(n,sight,n.get("landing_pose",pose),close)
+			rig.build(n,sight,n.get("landing_pose",pose),close,stride_rate)
+			if not fall.is_empty():
+				rig.inherit_fall(fall)
 			rig.collision.connect(action._body_hit)
 			rig.settled.connect(action.blood.rest)
 			rigs[n.serial] = rig

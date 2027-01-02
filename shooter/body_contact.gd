@@ -66,6 +66,7 @@ func read(parts: Array, dt: float) -> Dictionary:
 					continue
 				mass = mass*other.mass/(mass+other.mass)
 			elif normal.y>.6 and (i==0 or i==4 or i==8) and support.is_empty():
+				support.part = i
 				support.at = at
 				support.normal = normal
 				support.kind = surface(other,normal,at)

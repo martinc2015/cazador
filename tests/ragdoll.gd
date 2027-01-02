@@ -1,5 +1,5 @@
 extends SceneTree
-## Run at --fixed-fps 60. Only the floor, test rigs and a collision exclusion
+## Run at --fixed-fps 60. Only static obstacles, test rigs and a collision exclusion
 ## are present. No weapon, district, input, audio or camera is required.
 const Rig := preload("res://shooter/ragdoll.gd")
 const Crowd := preload("res://crowd.gd")
@@ -107,6 +107,12 @@ func handoff(crowd, sight, player, image, ticks: int):
 	root.add_child(rig)
 	rig.reserve(player)
 	rig.build(n,sight,pose,true)
+	if ticks==10:
+		rig.inherit_fall(n.fall_sim)
+		var head := rig.bodies[1]
+		var offset: Vector3 = head.global_position-n.fall_sim.origin
+		var expected_v: Vector3 = n.fall_sim.vel+n.fall_sim.w.cross(offset)
+		check(head.linear_velocity.is_equal_approx(expected_v),"Lost falling momentum")
 	rig.kick(Vector3(1,2,1),Vector3.ZERO,Vector3.ZERO,false)
 	rig.sync(image,0.)
 	for i in 10:
@@ -114,6 +120,81 @@ func handoff(crowd, sight, player, image, ticks: int):
 		var target: Transform3D = pose*expected[i]
 		check(actual.origin.distance_to(target.origin)<.001 and actual.basis.y.distance_to(target.basis.y)<.001,"Pose jump")
 	rig.free()
+
+func mean_velocity(rig: Rig) -> Vector3:
+	var total := 0.
+	var motion := Vector3.ZERO
+	for body in rig.bodies:
+		total += body.mass
+		motion += body.mass*body.linear_velocity
+	return motion/total
+
+func flight(sight, player, image):
+	var rigs: Array[Rig] = []
+	var launch := Vector3(0,5,-8)
+	var prior := Vector3(0,0,-1.23)
+	# Separate lanes for free flight, facade, vehicle-sized box, furniture and balcony.
+	var layers := [0,1,2,16,32]
+	var obstacles: Array[StaticBody3D] = [null]
+	var heights := [0.,6.,1.6,.52,5.]
+	var depths := [0.,.4,1.9,.28,.14]
+	for i in layers.size():
+		var x := -36.+7.*i
+		if i>0:
+			var obstacle := StaticBody3D.new()
+			obstacle.collision_layer = layers[i]
+			obstacle.collision_mask = 0
+			var shape := CollisionShape3D.new()
+			shape.shape = BoxShape3D.new()
+			shape.shape.size = Vector3(4,heights[i],depths[i])
+			obstacle.add_child(shape)
+			obstacle.position = Vector3(x,heights[i]*.5,-3.-depths[i]*.5)
+			root.add_child(obstacle)
+			obstacles.append(obstacle)
+		var n := {"serial":i,"type":i,"fall_phase":.003,"gait":Color(0,1,.5,0),
+			"tall":1.,"wide":1.,"render_pos":Vector2(x,0),"yaw":0.,"floor_y":0.}
+		var rig := Rig.new()
+		root.add_child(rig)
+		rig.reserve(player)
+		rig.build(n,sight,sight._transform(n),true,1.)
+		rig.set_detail(i%2==0)
+		rigs.append(rig)
+		check(mean_velocity(rig).length()<.001,"Stride added net translation")
+		check(rig.bodies[5].linear_velocity.distance_to(rig.bodies[9].linear_velocity)>.1,"Frozen stride")
+		var v := launch if i==0 else Vector3(0,.55,-9.)
+		rig.kick(v,prior,Vector3(x,0,8),false)
+		check(mean_velocity(rig).distance_to(prior+v/rig.mass_factor)<.001,"Launch drift")
+		rig.sync(image,0.)
+	var initial := mean_velocity(rigs[0])
+	var touched := [false,false,false,false,false]
+	for tick in 330:
+		await physics_frame
+		for i in rigs.size():
+			var rig := rigs[i]
+			if rig.bodies[0].freeze:
+				continue
+			rig.sync(image,1./60.)
+			if i==0 and tick==16:
+				var before := mean_velocity(rig)
+				check(before.y<initial.y-2. and before.y>initial.y-3.5,"Flight acceleration")
+				check(absf(before.z-initial.z)<.7,"Excessive drag")
+				var extra := Vector3(2,1,.5)
+				var pose := rig.bodies[0].global_transform
+				rig.kick(extra,Vector3.ZERO,Vector3(-39,1,1),false)
+				check(pose==rig.bodies[0].global_transform,"Reimpact jumped")
+				check(mean_velocity(rig).distance_to(before+extra/rig.mass_factor)<.001,"Lost flight momentum")
+			if i==0 or touched[i]:
+				continue
+			for body in rig.bodies:
+				var state := PhysicsServer3D.body_get_direct_state(body.get_rid())
+				for k in state.get_contact_count():
+					if state.get_contact_collider_object(k)==obstacles[i]:
+						touched[i] = true
+	for i in rigs.size():
+		check(i==0 or touched[i],"Missed obstacle on layer %d"%layers[i])
+		check(rigs[i].bodies[0].freeze,"Flight failed to settle %d"%i)
+		rigs[i].free()
+	print("Flight contacts ",touched," (first lane clear)")
 
 func run():
 	seed(179)
@@ -168,6 +249,9 @@ func run():
 	check(max_gap<.001,"Separated joint anchors")
 	for ticks in [10,110]:
 		handoff(c,sight,player,image,ticks)
+	for rig in rigs:
+		rig.free()
+	await flight(sight,player,image)
 	c.free()
 	print("Neck / shoulder / hip after transition, max swing ",max_swing," twist ",max_twist)
 	print("40 rigs / 400 bodies. Anchor gap ",max_gap," floor ",min_floor,"..",max_floor," flexion ",min_flex,"..",max_flex," errors ",failed)
